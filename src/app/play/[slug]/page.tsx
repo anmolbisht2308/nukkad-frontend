@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: PageProps<"/play/[slug]">): P
   const { slug } = await params;
   const d = await load(slug).catch(() => null);
   if (!d) return { title: BRAND.name };
-  return { title: `Book ${d.venue.name}, ${d.venue.area} · ${BRAND.name}`, description: d.venue.tagline };
+  return { title: `Book ${d.venue.name}, ${d.venue.area}`, description: d.venue.tagline };
 }
 
 async function Content({ params }: { params: PageProps<"/play/[slug]">["params"] }) {

@@ -40,6 +40,156 @@ const SPOTS: { label: string; c: [number, number] }[] = [
   { label: "Gandhi Udyan gate", c: [79.4262, 28.3626] },
 ];
 
+const isPublic = (b: Business) => !b.status || b.status === "live";
+
+/** Waiting for approval / sent back, plus editing the listing's details. */
+function ListingStatus({ biz, onSaved }: { biz: Business; onSaved: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const pending = biz.status === "pending";
+  const rejected = biz.status === "rejected";
+  const share = `${typeof window === "undefined" ? "" : window.location.origin}/b/${biz.slug}`;
+  return (
+    <section className="mt-6 space-y-3">
+      {pending && (
+        <div role="status" className="rounded-3xl bg-sun/25 p-5">
+          <p className="font-display text-xl font-bold">⏳ Waiting for approval</p>
+          <p className="mt-1 text-sm text-ink/70">We check every new listing, usually within a day. You&apos;ll get a notification when it&apos;s live. Meanwhile, add a cover photo below.</p>
+        </div>
+      )}
+      {rejected && (
+        <div role="alert" className="rounded-3xl bg-chili/10 p-5">
+          <p className="font-display text-xl font-bold">✏️ Needs a change before it goes live</p>
+          {biz.reviewNote && <p className="mt-1 text-sm"><span className="font-semibold">From Nukkad:</span> {biz.reviewNote}</p>}
+          <p className="mt-1 text-sm text-ink/70">Fix the details below and save. It goes back into the queue automatically.</p>
+        </div>
+      )}
+      {isPublic(biz) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-3xl bg-white p-4 text-sm">
+          <span className="font-semibold">Your page:</span>
+          <Link href={`/b/${biz.slug}`} className="truncate text-saffron-deep underline underline-offset-4">/b/{biz.slug}</Link>
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(`Find ${biz.name} on Nukkad: deals, timings and directions ${share}`)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="ml-auto rounded-xl bg-[#25D366] px-3 py-1.5 font-semibold text-ink"
+          >
+            Share on WhatsApp
+          </a>
+        </div>
+      )}
+      <button onClick={() => setEditing((v) => !v)} aria-expanded={editing || rejected} className="text-sm font-semibold underline underline-offset-4">
+        {editing || rejected ? "Listing details" : "Edit listing details"}
+      </button>
+      {(editing || rejected) && (
+        <form
+          className="grid gap-3 rounded-3xl bg-white p-5 sm:grid-cols-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const body = Object.fromEntries(["name", "area", "address", "phone", "hours", "tagline", "description"].map((k) => [k, String(f.get(k) ?? "").trim()]));
+            setBusy(true);
+            try {
+              await api(`/api/merchant/businesses/${biz._id}`, { method: "PATCH", body });
+              await onSaved();
+              setEditing(false);
+              toast.success(rejected ? "Sent for approval again" : "Saved", { emoji: "✅" });
+            } catch (x) {
+              toast.error(x);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {(
+            [
+              ["name", "Name", biz.name],
+              ["area", "Area", biz.area],
+              ["address", "Address", biz.address],
+              ["phone", "Phone", biz.phone],
+              ["hours", "Hours", biz.hours],
+              ["tagline", "One line about you", biz.tagline],
+            ] as const
+          ).map(([k, label, v]) => (
+            <label key={k} className="block text-sm">
+              <span className="mb-1 block font-semibold">{label}</span>
+              <input name={k} defaultValue={v ?? ""} required={k === "name" || k === "area"} className="w-full rounded-2xl border-2 border-ink/10 px-4 py-2.5 outline-none focus:border-saffron" />
+            </label>
+          ))}
+          <label className="block text-sm sm:col-span-2">
+            <span className="mb-1 block font-semibold">More details</span>
+            <textarea name="description" defaultValue={biz.description ?? ""} rows={3} maxLength={600} className="w-full rounded-2xl border-2 border-ink/10 px-4 py-2.5 outline-none focus:border-saffron" />
+          </label>
+          <button disabled={busy} className="btn-primary sm:col-span-2">{busy ? "Saving…" : rejected ? "Save and send again" : "Save"}</button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+type ReviewRow = { _id: string; rating: number; text?: string; visit: string; createdAt: string; user?: { name?: string }; reply?: { text?: string } };
+
+/** Verified reviews, with a reply box for each. */
+function Reviews({ biz }: { biz: Business }) {
+  const [rows, setRows] = useState<ReviewRow[] | null>(null);
+  const [rating, setRating] = useState(biz.rating);
+  const load = useCallback(
+    () =>
+      api<{ items: ReviewRow[]; rating: Business["rating"] }>(`/api/merchant/businesses/${biz._id}/reviews`)
+        .then((r) => {
+          setRows(r.items);
+          setRating(r.rating);
+        })
+        .catch(() => setRows([])),
+    [biz._id]
+  );
+  useEffect(() => {
+    load();
+  }, [load]);
+  return (
+    <section className="rounded-3xl bg-white p-6 md:col-span-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-2xl font-bold">Reviews</h2>
+        <p className="text-sm text-ink/60">{rating.count ? `★ ${rating.avg.toFixed(1)} from ${rating.count}` : "None yet"}</p>
+      </div>
+      <p className="text-sm text-ink/60">Only customers who redeemed a coupon or played a booking here can review, so every one is from a real visit.</p>
+      <div className="mt-3 divide-y divide-ink/5">
+        {rows?.map((r) => (
+          <div key={r._id} className="py-3 text-sm">
+            <p>
+              <span className="font-semibold text-saffron-deep">{"★".repeat(r.rating)}<span className="text-ink/20">{"★".repeat(5 - r.rating)}</span></span>{" "}
+              <span className="font-semibold">{r.user?.name?.split(" ")[0] ?? "A local"}</span> <span className="text-ink/60">· {whenIST(r.createdAt)}</span>
+            </p>
+            {r.text && <p className="mt-1 text-ink/80">{r.text}</p>}
+            {r.reply?.text ? (
+              <p className="mt-2 rounded-xl bg-cream px-3 py-2"><span className="font-semibold">You replied:</span> {r.reply.text}</p>
+            ) : (
+              <form
+                className="mt-2 flex gap-2"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const text = String(new FormData(e.currentTarget).get("reply") ?? "").trim();
+                  if (text.length < 2) return;
+                  try {
+                    await api(`/api/merchant/reviews/${r._id}/reply`, { body: { text } });
+                    toast.success("Reply posted", { emoji: "💬" });
+                    load();
+                  } catch (x) {
+                    toast.error(x);
+                  }
+                }}
+              >
+                <input name="reply" maxLength={300} placeholder="Say thanks or answer…" aria-label={`Reply to ${r.user?.name ?? "review"}`} className="min-w-0 flex-1 rounded-xl border-2 border-ink/10 px-3 py-2 outline-none focus:border-saffron" />
+                <button className="rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-cream">Reply</button>
+              </form>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Stat({ n, label, accent }: { n: number | string; label: string; accent?: boolean }) {
   return (
     <div className={`rounded-3xl p-5 ${accent ? "bg-ink text-cream" : "bg-white"}`}>
@@ -117,8 +267,9 @@ export default function Merchant() {
   if (ready && user && !allowed)
     return (
       <main className="mx-auto max-w-md px-5 pt-36 text-center">
-        <h1 className="font-display text-4xl font-extrabold">Not a business account</h1>
-        <p className="mt-2 text-ink/60">This number isn&apos;t linked to a business yet. Join the list on the home page and we&apos;ll set you up.</p>
+        <h1 className="font-display text-4xl font-extrabold">No business yet</h1>
+        <p className="mt-2 text-ink/60">This number isn&apos;t linked to a business. Listing one is free and takes two minutes.</p>
+        <Link href="/list" className="btn-primary mt-6 inline-block">List your business</Link>
       </main>
     );
 
@@ -129,12 +280,19 @@ export default function Merchant() {
           <p className="text-sm font-medium text-ink/60">Business dashboard</p>
           <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{biz ? `${biz.emoji} ${biz.name}` : "…"}</h1>
         </div>
-        <select aria-label="Choose business" value={sel ?? ""} onChange={(e) => setSel(e.target.value)} className="rounded-2xl border-2 border-ink/10 bg-white px-4 py-2.5 font-medium outline-none">
-          {items.map((b) => (
-            <option key={b._id} value={b._id}>{b.name}</option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2">
+          {items.length > 1 && (
+            <select aria-label="Choose business" value={sel ?? ""} onChange={(e) => setSel(e.target.value)} className="rounded-2xl border-2 border-ink/10 bg-white px-4 py-2.5 font-medium outline-none">
+              {items.map((b) => (
+                <option key={b._id} value={b._id}>{b.name}</option>
+              ))}
+            </select>
+          )}
+          <Link href="/list" className="rounded-2xl bg-ink/5 px-4 py-2.5 text-sm font-semibold">+ Add a business</Link>
+        </div>
       </div>
+
+      {biz && <ListingStatus biz={biz} onSaved={loadAll} />}
 
       {stats && (
         <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -189,7 +347,7 @@ export default function Merchant() {
         </section>
 
         {/* live location */}
-        {biz && (biz.kind === "food_truck" || biz.kind === "street_stall") && (
+        {biz && isPublic(biz) && (biz.kind === "food_truck" || biz.kind === "street_stall") && (
           <section className="rounded-3xl bg-white p-6">
             <h2 className="font-display text-2xl font-bold">Where are you parked?</h2>
             {isLive(biz) ? (
@@ -307,8 +465,10 @@ export default function Merchant() {
           )}
         </section>
 
+        {biz && isPublic(biz) && <Reviews biz={biz} />}
+
         {/* new deal */}
-        {biz && (
+        {biz && isPublic(biz) && (
           <section className="rounded-3xl bg-white p-6 md:col-span-2">
             <h2 className="font-display text-2xl font-bold">Create a deal</h2>
             <form

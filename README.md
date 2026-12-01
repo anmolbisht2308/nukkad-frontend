@@ -18,7 +18,7 @@ npm run dev -- -p 3200         # http://localhost:3200
 
 The API's `WEB_ORIGIN` must match this URL (default `http://localhost:3200`).
 
-Demo logins (after seeding the API; OTP appears on screen in dev mode): merchant `9999999999` · organiser `9888888888` · admin `9000000001` · creator `9820000001`.
+Demo logins (after seeding the API; OTP appears on screen in dev mode): merchant `9999999999` · organiser `9888888888` · admin `9000000001` · creator `9820000001`. Business and staff accounts then ask for a PIN: `2580` in the seed.
 
 ## Pages
 
@@ -26,7 +26,10 @@ Demo logins (after seeding the API; OTP appears on screen in dev mode): merchant
 |---|---|
 | `/` | 3D night-time city landing, live stats, waitlist |
 | `/pulse` | Today / tonight / weekend feed: live trucks, events, opening soon, deals |
-| `/b/[slug]` | Business page: follow, notify, claim deal, live location |
+| `/b/[slug]` | Business page: follow, notify, claim deal, live location, verified-visit reviews, WhatsApp share, share-preview image and schema.org data |
+| `/list` | List your business (self-serve; an admin approves it before it goes public) |
+| `/[city]/[category]` | Search landing pages: `/bareilly/food-trucks`, `cafes`, `restaurants`, `shops`, `turfs`, `events` |
+| `/admin` | Staff queue to approve or send back new listings |
 | `/play`, `/play/[slug]`, `/bookings` | Venues, slot booking with split payments, open games, my bookings |
 | `/tournaments`, `/tournaments/[slug]` | Brackets, league tables, team registration |
 | `/events/[slug]` | Event details, RSVP, food-stall booking |
@@ -35,6 +38,8 @@ Demo logins (after seeding the API; OTP appears on screen in dev mode): merchant
 | `/merchant`, `/merchant/venue`, `/host` | Business dashboard, venue calendar, organiser console |
 
 English / Hindi toggle and city picker in the header; app-style bottom tab bar on phones.
+
+Search & sharing: `robots.txt`, `sitemap.xml` (every public business, venue, event and tournament, from the API's `/api/sitemap`), a web app manifest with PNG icons (`/icons/192`, `/icons/512`), and generated share images (`/opengraph-image`, `/b/[slug]/opengraph-image`). Set `NEXT_PUBLIC_SITE_URL` if the domain changes, and `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` to verify the site in Google Search Console.
 
 ## Deploy
 

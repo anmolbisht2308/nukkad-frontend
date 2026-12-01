@@ -9,6 +9,8 @@ import { useAuth } from "../Auth";
 import { useCoupon } from "../ui/Coupon";
 import { Countdown } from "../ui/Countdown";
 import { toast } from "@/components/ui/Toast";
+import { ShareButtons } from "@/components/ui/Share";
+import { Reviews } from "./Reviews";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 type Me = { following: boolean; notified: boolean; claims: Record<string, string> };
@@ -20,6 +22,8 @@ export default function BusinessView({ business: b, deals }: { business: Busines
   const me = user ? meState : null;
   const [followers, setFollowers] = useState(b.followersCount);
   const [notifyCount, setNotifyCount] = useState(b.opening.notifyCount);
+  const [rating, setRating] = useState(b.rating);
+  const hidden = b.status === "pending" || b.status === "rejected";
   const soon = b.opening.status === "coming_soon";
   const live = isLive(b);
 
@@ -55,6 +59,11 @@ export default function BusinessView({ business: b, deals }: { business: Busines
 
   return (
     <main className="pb-24">
+      {hidden && (
+        <p role="status" className="fixed inset-x-3 top-20 z-40 mx-auto max-w-xl rounded-2xl bg-sun px-4 py-2.5 text-center text-sm font-semibold text-ink shadow-lg">
+          {b.status === "pending" ? "Preview: only you can see this page until Nukkad approves it." : "Preview: this listing was sent back. Fix it from your dashboard."}
+        </p>
+      )}
       {/* hero */}
       <section className="relative overflow-hidden pb-16 pt-28 text-white" style={{ background: `linear-gradient(135deg, ${b.theme.from}, ${b.theme.to})` }}>
         {b.photo && (
@@ -153,6 +162,7 @@ export default function BusinessView({ business: b, deals }: { business: Busines
 
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, ease }} className="rounded-3xl bg-white p-6 shadow-[0_20px_60px_-35px_rgba(0,0,0,0.35)]">
             <h2 className="font-display text-2xl font-extrabold">About</h2>
+            {!b.description && <p className="mt-2 text-ink/70">{b.tagline ?? `${kindLabel[b.kind]} in ${b.area}.`}</p>}
             <p className="mt-2 leading-relaxed text-ink/70">{b.description}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {b.tags.map((t) => (
@@ -160,6 +170,8 @@ export default function BusinessView({ business: b, deals }: { business: Busines
               ))}
             </div>
           </motion.div>
+
+          {!hidden && <Reviews business={b} onRating={setRating} />}
         </div>
 
         <motion.aside initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, ease }} className="space-y-4 md:sticky md:top-24 md:self-start">
@@ -170,8 +182,10 @@ export default function BusinessView({ business: b, deals }: { business: Busines
                 <p className="text-xs text-ink/60">followers</p>
               </div>
               <div>
-                <p className="font-display text-3xl font-extrabold">{b.rating.count ? `★ ${b.rating.avg.toFixed(1)}` : "New"}</p>
-                <p className="text-xs text-ink/60">{b.rating.count ? `${b.rating.count} reviews` : "no reviews yet"}</p>
+                <a href="#reviews" className="block">
+                  <p className="font-display text-3xl font-extrabold">{rating.count ? `★ ${rating.avg.toFixed(1)}` : "New"}</p>
+                  <p className="text-xs text-ink/60">{rating.count ? `${rating.count} verified review${rating.count > 1 ? "s" : ""}` : "no reviews yet"}</p>
+                </a>
               </div>
             </div>
             <motion.button whileTap={{ scale: 0.96 }} onClick={follow} className={`mt-5 w-full rounded-2xl py-3 font-semibold transition ${me?.following ? "bg-ink/5 text-ink" : "bg-ink text-cream"}`}>
@@ -180,11 +194,23 @@ export default function BusinessView({ business: b, deals }: { business: Busines
             <a href={mapsLink(b.location.coordinates)} target="_blank" rel="noreferrer" className="mt-2 block w-full rounded-2xl bg-ink/5 py-3 text-center font-semibold">
               Open in Maps
             </a>
+            {b.phone && (
+              <a href={`tel:+91${b.phone}`} className="mt-2 block w-full rounded-2xl bg-ink/5 py-3 text-center font-semibold">
+                📞 Call
+              </a>
+            )}
+            {!hidden && (
+              <ShareButtons
+                className="mt-2"
+                path={`/b/${b.slug}`}
+                text={soon ? `${b.name} opens soon in ${b.area}! Tap "Notify me" on Nukkad:` : deals[0] ? `${b.name} (${b.area}) has a deal on Nukkad: ${deals[0].title}.` : `Check out ${b.name} in ${b.area} on Nukkad:`}
+              />
+            )}
           </div>
           <div className="rounded-3xl bg-white p-6 text-sm shadow-[0_20px_60px_-35px_rgba(0,0,0,0.35)]">
-            <p className="flex justify-between py-1"><span className="text-ink/60">Hours</span><span className="font-medium">{b.hours}</span></p>
-            <p className="flex justify-between py-1"><span className="text-ink/60">Price</span><span className="font-medium">{"₹".repeat(b.priceLevel)}</span></p>
-            <p className="flex justify-between py-1"><span className="text-ink/60">Address</span><span className="text-right font-medium">{b.address}</span></p>
+            {b.hours && <p className="flex justify-between gap-4 py-1"><span className="text-ink/60">Hours</span><span className="text-right font-medium">{b.hours}</span></p>}
+            <p className="flex justify-between gap-4 py-1"><span className="text-ink/60">Price</span><span className="font-medium">{"₹".repeat(b.priceLevel || 1)}</span></p>
+            <p className="flex justify-between gap-4 py-1"><span className="text-ink/60">Address</span><span className="text-right font-medium">{b.address ?? b.area}</span></p>
           </div>
           <Link href="/pulse" className="block text-center text-sm font-medium text-ink/60 underline underline-offset-4">← Back to what&apos;s on</Link>
         </motion.aside>

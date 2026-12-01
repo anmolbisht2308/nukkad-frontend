@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { whenIST, timeIST } from "@/lib/format";
 import { roundName, statusLabel, type Match, type TournamentDetail } from "@/lib/host";
 import { rupees } from "@/lib/pay";
+import { ShareButtons } from "@/components/ui/Share";
 import { useAuth } from "../Auth";
 import { Bracket } from "./Bracket";
 import { LeagueTable } from "./LeagueTable";
@@ -245,6 +246,10 @@ export default function TournamentView({ initial }: { initial: TournamentDetail 
               </ul>
             </div>
           )}
+          <ShareButtons
+            path={`/tournaments/${t.slug}`}
+            text={t.status === "registration" ? `${t.title}: team registration is open on Nukkad (${t.teamsCount}/${t.maxTeams} teams).` : t.status === "live" ? `${t.title} is live. Follow the scores on Nukkad:` : `${t.title}: results on Nukkad.`}
+          />
           <Link href="/tournaments" className="block text-center text-sm font-medium text-ink/60 underline underline-offset-4">
             ← All tournaments
           </Link>

@@ -121,6 +121,6 @@ test("unknown business slug shows a friendly not-found", async ({ page }) => {
   const problems = watch(page);
   await page.goto("/b/no-such-shop");
   await page.waitForLoadState("networkidle").catch(() => {});
-  await expect(page.getByText(/couldn.t find that page/i).first()).toBeVisible();
+  await expect(page.getByText(/isn.t on Nukkad/i).first()).toBeVisible();
   expect(problems).toEqual([]);
 });

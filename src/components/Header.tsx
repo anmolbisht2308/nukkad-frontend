@@ -82,6 +82,8 @@ function AccountMenu({ dark }: { dark: boolean }) {
         ]
       : []),
     ...(user.role === "organizer" || user.role === "admin" ? [{ href: "/host", label: "Organiser console" }] : []),
+    ...(user.role === "admin" ? [{ href: "/admin", label: "Listings to approve" }] : []),
+    ...(user.role === "user" ? [{ href: "/list", label: "List your business" }] : []),
   ];
   return (
     <div ref={ref} className="relative">

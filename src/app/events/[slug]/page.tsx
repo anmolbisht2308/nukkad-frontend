@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/events/[slug]">):
   const { slug } = await params;
   const d = await load(slug).catch(() => null);
   if (!d) return { title: BRAND.name };
-  return { title: `${d.event.title} · ${BRAND.name}`, description: d.event.description };
+  return { title: `${d.event.title}`, description: d.event.description };
 }
 
 async function Content({ params }: { params: PageProps<"/events/[slug]">["params"] }) {

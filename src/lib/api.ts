@@ -3,7 +3,8 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000
 export const assetUrl = (p: string) => (/^https?:\/\//.test(p) ? p : `${API_URL}${p}`);
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  /** `code` is the API's machine-readable reason, e.g. "pin_required". */
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
   }
 }
@@ -34,7 +35,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     ...opts.init,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.error ?? "Something went wrong");
+  if (!res.ok) throw new ApiError(res.status, data.error ?? "Something went wrong", data.code);
   return data as T;
 }
 
@@ -57,6 +58,11 @@ export type Business = {
   location: { coordinates: [number, number] };
   hours?: string;
   verified: boolean;
+  /** pending/rejected listings are seen only by their owner and admins */
+  status?: "pending" | "live" | "rejected";
+  reviewNote?: string;
+  phone?: string;
+  city?: string;
   opening: { status: "open" | "coming_soon"; date?: string; notifyCount: number };
   live?: { isLive: boolean; spot?: string; until?: string; location?: { coordinates: [number, number] } };
   followersCount: number;
@@ -99,7 +105,8 @@ export type Claim = {
   deal: Pick<Deal, "_id" | "title" | "description" | "endsAt">;
   business: Pick<Business, "_id" | "slug" | "name" | "emoji" | "theme" | "area">;
 };
-export type User = { id: string; phone: string; name?: string; role: "user" | "merchant" | "organizer" | "admin" };
+export type User = { id: string; phone: string; name?: string; role: "user" | "merchant" | "organizer" | "admin"; hasPin?: boolean };
+export type Review = { _id: string; rating: number; text?: string; visit: "coupon" | "booking"; reply?: { text: string; at: string }; at: string; by: string; mine: boolean };
 export type Feed = { liveTrucks: Business[]; newOpenings: Business[]; comingSoon: Business[]; deals: Deal[]; events: Event[] };
 
 export const isLive = (b: Pick<Business, "live">) => !!b.live?.isLive && !!b.live.until && new Date(b.live.until) > new Date();

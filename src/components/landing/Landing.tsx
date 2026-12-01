@@ -55,9 +55,9 @@ function Hero({ stats, ticker }: { stats: Stats | null; ticker: string[] }) {
           <Link href="/pulse" className="rounded-2xl bg-gradient-to-r from-saffron to-chili px-6 py-3.5 font-semibold text-white shadow-[0_10px_40px_-10px_#ff7a1a] transition hover:scale-[1.03] active:scale-95">
             See what&apos;s on tonight →
           </Link>
-          <a href="#business" className="rounded-2xl bg-white/10 px-6 py-3.5 font-semibold backdrop-blur transition hover:bg-white/20">
+          <Link href="/list" className="rounded-2xl bg-white/10 px-6 py-3.5 font-semibold backdrop-blur transition hover:bg-white/20">
             List your business
-          </a>
+          </Link>
         </div>
         <div style={{ ["--d" as string]: "0.7s" }} className="hero-in mt-8 hidden gap-5 text-xs text-cream/60 sm:flex">
           <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-saffron" /> Food trucks</span>
@@ -152,6 +152,7 @@ function OpeningPack() {
             <p className="mt-1 font-display text-4xl font-bold">₹5–20 <span className="text-lg font-medium text-cream/60">per customer who redeems</span></p>
             <p className="mt-2 text-sm text-cream/60">Free profile and live location for food trucks. Launch packs from ₹2,999.</p>
           </div>
+          <Link href="/list" className="btn-primary mt-6 inline-block">List your business free →</Link>
         </div>
         <div ref={ref} className="relative pl-10">
           <div className="absolute left-3 top-2 h-full w-0.5 bg-white/10">

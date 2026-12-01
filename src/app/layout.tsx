@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/Toast";
 import { CityProvider } from "@/components/City";
 import { LangProvider } from "@/components/Lang";
 import { BRAND } from "@/lib/brand";
+import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // variable fonts: one file each covers every weight we use
@@ -17,8 +18,16 @@ const body = Plus_Jakarta_Sans({ variable: "--nf-body", subsets: ["latin"], disp
 const deva = Mukta({ variable: "--nf-deva", subsets: ["devanagari"], weight: ["400", "600", "700"], display: "swap", preload: false });
 
 export const metadata: Metadata = {
-  title: `${BRAND.name} — ${BRAND.city}, live`,
-  description: BRAND.pitch,
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_TITLE, template: `%s · ${BRAND.name}` },
+  description: SITE_DESCRIPTION,
+  applicationName: BRAND.name,
+  keywords: [`${BRAND.city} food trucks`, `things to do in ${BRAND.city}`, `turf booking ${BRAND.city}`, `box cricket ${BRAND.city}`, `${BRAND.city} deals`, `new shops in ${BRAND.city}`, `${BRAND.city} events`, "Nukkad"],
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", siteName: BRAND.name, locale: "en_IN", url: "/", title: SITE_TITLE, description: SITE_DESCRIPTION },
+  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION },
+  formatDetection: { telephone: false },
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } } : {}),
 };
 
 export const viewport: Viewport = { themeColor: "#0B0B0F", width: "device-width", initialScale: 1, viewportFit: "cover" };

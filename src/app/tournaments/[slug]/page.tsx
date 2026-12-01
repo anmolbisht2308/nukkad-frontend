@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/tournaments/[slug
   const d = await load(slug).catch(() => null);
   if (!d) return { title: BRAND.name };
   const t = d.tournament;
-  return { title: `${t.title} · ${BRAND.name}`, description: `${t.sport} ${t.format} in ${BRAND.city}. ${t.teamsCount}/${t.maxTeams} teams.${t.prizes[0] ? ` Prize: ${t.prizes[0]}.` : ""}` };
+  return { title: `${t.title}`, description: `${t.sport} ${t.format} in ${BRAND.city}. ${t.teamsCount}/${t.maxTeams} teams.${t.prizes[0] ? ` Prize: ${t.prizes[0]}.` : ""}` };
 }
 
 async function Content({ params }: { params: PageProps<"/tournaments/[slug]">["params"] }) {

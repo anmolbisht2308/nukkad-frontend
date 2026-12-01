@@ -7,6 +7,7 @@ import { api, type Business } from "@/lib/api";
 import { kindLabel, mapsLink, timeIST, whenIST } from "@/lib/format";
 import { eventTheme, type EventDetail, type Stall } from "@/lib/host";
 import { pay, rupees, type PaymentOrder } from "@/lib/pay";
+import { ShareButtons } from "@/components/ui/Share";
 import { useAuth } from "../Auth";
 import { toast } from "@/components/ui/Toast";
 
@@ -222,6 +223,7 @@ export default function EventView({ initial }: { initial: EventDetail }) {
               <p className="font-display text-xl font-bold">{d.stalls.available} stalls left from {rupees(d.stalls.minPrice)}</p>
             </div>
           )}
+          <ShareButtons path={`/events/${e.slug}`} text={`${e.title}, ${whenIST(e.startsAt)}${e.venue ? ` at ${e.venue}` : ""}. Coming? Say "I'm in" on Nukkad:`} />
           <Link href="/pulse" className="block text-center text-sm font-medium text-ink/60 underline underline-offset-4">← Back to what&apos;s on</Link>
         </motion.aside>
       </div>

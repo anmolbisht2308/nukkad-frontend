@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { BRAND } from "@/lib/brand";
 
-export const metadata: Metadata = { title: `Your coupons & points · ${BRAND.name}` };
+export const metadata: Metadata = { title: `Your coupons & points`, robots: { index: false } };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return children;

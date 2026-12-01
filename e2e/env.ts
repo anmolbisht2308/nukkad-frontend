@@ -12,6 +12,8 @@ export const ACCOUNTS = {
   admin: "9000000001",
 } as const;
 export type Role = keyof typeof ACCOUNTS | "player" | "friend";
+/** PIN the seed gives the business and staff accounts above (api/src/seed.ts). */
+export const DEMO_PIN = "2580";
 
 export const statePath = (role: Role) => path.join(AUTH_DIR, `${role}.json`);
 export const tokenOf = (role: Role): string => JSON.parse(fs.readFileSync(path.join(AUTH_DIR, `${role}.token`), "utf8"));
@@ -28,11 +30,12 @@ export async function apiCall<T = unknown>(p: string, opts: { method?: string; b
   return { status: res.status, data: (await res.json().catch(() => ({}))) as T };
 }
 
-/** Logs in through the API using the dev-mode OTP and returns the token. */
-export async function login(phone: string, name?: string) {
+/** Logs in through the API using the dev-mode OTP (plus the PIN for business/staff accounts) and returns the token. */
+export async function login(phone: string, name?: string, pin?: string) {
   const otp = await apiCall<{ devCode?: string; error?: string }>("/api/auth/otp", { body: { phone } });
   if (!otp.data.devCode) throw new Error(`No dev OTP for ${phone}: ${otp.status} ${otp.data.error ?? ""}. Is OTP_DEV_MODE on?`);
-  const v = await apiCall<{ token: string }>("/api/auth/verify", { body: { phone, code: otp.data.devCode, name } });
+  const staff = (Object.values(ACCOUNTS) as string[]).includes(phone);
+  const v = await apiCall<{ token: string }>("/api/auth/verify", { body: { phone, code: otp.data.devCode, name, pin: pin ?? (staff ? DEMO_PIN : undefined) } });
   if (!v.data.token) throw new Error(`Login failed for ${phone}: ${v.status}`);
   return v.data.token;
 }
