@@ -1,57 +1,103 @@
 "use client";
 
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
 import { whenIST } from "@/lib/format";
 import { statusLabel, type Tournament, type TournamentStatus } from "@/lib/host";
 import { rupees } from "@/lib/pay";
+import { BizAvatar, EmptyState, ErrorState, PageHeader, Segmented } from "@/components/ui/Primitives";
+import { Icon } from "@/components/ui/Icon";
 
-const ease = [0.22, 1, 0.36, 1] as const;
 const tabs: TournamentStatus[] = ["registration", "live", "completed"];
 
-function Card({ t, i }: { t: Tournament; i: number }) {
-  const pct = Math.min(100, (t.teamsCount / t.maxTeams) * 100);
+/** Thin "how full is it" bar + "5/6 teams". */
+export function TeamsProgress({ count, max, className = "" }: { count: number; max: number; className?: string }) {
+  const pct = max ? Math.min(100, (count / max) * 100) : 0;
   return (
-    <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.5, delay: i * 0.07, ease }}>
-      <Link href={`/tournaments/${t.slug}`} className="group block overflow-hidden rounded-3xl bg-white shadow-[0_20px_60px_-35px_rgba(0,0,0,0.4)] transition hover:-translate-y-1">
-        <div className="relative h-36 overflow-hidden p-5 text-white" style={{ background: `linear-gradient(135deg, ${t.theme.from}, ${t.theme.to})` }}>
-          <span className="absolute -bottom-6 -right-2 text-[7rem] opacity-30 transition-transform duration-700 group-hover:-rotate-12 group-hover:scale-110">{t.emoji}</span>
-          <span className={`relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${t.status === "live" ? "bg-ink/80" : "bg-white/25"}`}>
-            {t.status === "live" && <span className="live-dot !bg-chili" />}
-            {statusLabel[t.status]}
-          </span>
-          <p className="relative mt-3 max-w-[80%] font-display text-2xl font-extrabold leading-tight">{t.title}</p>
-        </div>
-        <div className="p-5">
-          <p className="text-sm text-ink/60">📅 {whenIST(t.startsAt)}</p>
-          <p className="truncate text-sm text-ink/60">📍 {t.venueName ?? t.venue?.name ?? t.area ?? BRAND.city}</p>
-          <div className="mt-3 flex items-center justify-between text-xs text-ink/60">
-            <span>{t.teamsCount}/{t.maxTeams} teams</span>
-            <span className="capitalize">{t.format}</span>
+    <span className={`flex items-center gap-2 ${className}`}>
+      <span aria-hidden className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-subtle">
+        <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+      </span>
+      <span className="whitespace-nowrap tabular-nums">
+        {count}/{max} teams
+      </span>
+    </span>
+  );
+}
+
+function Row({ t }: { t: Tournament }) {
+  const venue = t.venueName ?? t.venue?.name ?? t.area ?? BRAND.city;
+  return (
+    <li className="border-b border-line last:border-b-0">
+      <Link href={`/tournaments/${t.slug}`} className="group -mx-2 flex gap-3 rounded-md px-2 py-4 transition-colors hover:bg-subtle sm:gap-4">
+        <BizAvatar b={t} size={48} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <p className="font-semibold text-ink group-hover:underline group-hover:underline-offset-4">
+              {t.status === "live" && <span className="live-dot mr-2 align-middle" aria-hidden />}
+              {t.title}
+            </p>
+            <p className="shrink-0 text-right">
+              <span className="block font-semibold tabular-nums text-ink">{t.entryFee ? rupees(t.entryFee) : "Free"}</span>
+              <span className="block text-xs text-ink-3">entry</span>
+            </p>
           </div>
-          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink/5">
-            <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 1, delay: 0.2 + i * 0.07, ease }} className="h-full rounded-full" style={{ background: `linear-gradient(90deg, ${t.theme.from}, ${t.theme.to})` }} />
-          </div>
-          <div className="mt-4 flex items-end justify-between">
-            <div>
-              <p className="text-xs text-ink/60">Entry</p>
-              <p className="font-display text-xl font-extrabold">{t.entryFee ? rupees(t.entryFee) : "Free"}</p>
-            </div>
-            {t.prizes[0] && <p className="max-w-[60%] truncate text-right text-sm font-semibold">🏆 {t.prizes[0]}</p>}
+          <p className="mt-0.5 text-sm text-ink-2">
+            {whenIST(t.startsAt)} · {venue}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-ink-3">
+            <TeamsProgress count={t.teamsCount} max={t.maxTeams} />
+            <span className="capitalize">
+              {t.sport} · {t.format}
+            </span>
+            {t.prizes[0] && (
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-ink-2">
+                <Icon name="trophy" size={15} className="text-ink-3" />
+                {t.prizes[0]}
+              </span>
+            )}
           </div>
         </div>
       </Link>
-    </motion.div>
+    </li>
   );
 }
+
+function SkeletonRows() {
+  return (
+    <ul aria-hidden className="mt-4">
+      {[0, 1, 2, 3].map((i) => (
+        <li key={i} className="flex gap-4 border-b border-line py-4 last:border-b-0">
+          <span className="skeleton size-12 shrink-0" />
+          <span className="flex-1 space-y-2">
+            <span className="skeleton block h-4 w-2/3" />
+            <span className="skeleton block h-3.5 w-1/2" />
+            <span className="skeleton block h-3 w-1/3" />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const emptyCopy: Record<TournamentStatus, { title: string; body: string }> = {
+  registration: { title: "No open registrations", body: "New cups and leagues show up here as soon as organisers open sign-ups." },
+  live: { title: "Nothing live right now", body: "Matches in progress show live scores here." },
+  completed: { title: "No results yet", body: "Finished tournaments and their champions are listed here." },
+};
 
 export default function TournamentList() {
   const [tab, setTab] = useState<TournamentStatus>("registration");
   const [items, setItems] = useState<Tournament[] | null>(null);
   const [err, setErr] = useState(false);
+
+  const [tick, setTick] = useState(0);
+  const load = () => {
+    setErr(false);
+    setTick((x) => x + 1);
+  };
 
   useEffect(() => {
     api<{ items: Tournament[] }>("/api/host/tournaments", { auth: false })
@@ -62,55 +108,75 @@ export default function TournamentList() {
         if (firstNonEmpty) setTab(firstNonEmpty);
       })
       .catch(() => setErr(true));
-  }, []);
+  }, [tick]);
 
   const shown = items?.filter((t) => t.status === tab) ?? [];
   const count = (s: TournamentStatus) => items?.filter((t) => t.status === s).length ?? 0;
+  const other = tabs.find((s) => s !== tab && count(s) > 0);
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 pt-28">
-      <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm font-semibold uppercase tracking-widest text-saffron-deep">
-        Compete in {BRAND.city}
-      </motion.p>
-      <motion.h1 className="hero-in mt-2 max-w-3xl font-display text-5xl font-extrabold tracking-tight sm:text-7xl">
-        Tournaments & leagues
-      </motion.h1>
-      <p className="mt-3 max-w-xl text-ink/60">Box cricket cups, pickleball leagues and Sunday football. Register your team, pay the entry in one tap, and follow live scores.</p>
+    <main className="page">
+      <PageHeader
+        eyebrow={`Compete in ${BRAND.city}`}
+        title="Tournaments"
+        description="Box cricket cups, pickleball leagues and Sunday football. Register your team and follow live scores."
+      />
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-        <div className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-full bg-white p-1 shadow-sm ring-1 ring-ink/5">
-          {tabs.map((s) => (
-            <button key={s} onClick={() => setTab(s)} className="relative shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold xs:px-4">
-              {tab === s && <motion.span layoutId="t-tab" className="absolute inset-0 rounded-full bg-ink" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
-              <span className={`relative flex items-center gap-1.5 ${tab === s ? "text-cream" : "text-ink/60"}`}>
-                {s === "live" && <span className="live-dot !bg-chili" />}
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Segmented
+          label="Tournament status"
+          value={tab}
+          onChange={setTab}
+          options={tabs.map((s) => ({
+            value: s,
+            label: (
+              <>
+                {s === "live" && count("live") > 0 && <span className="live-dot" aria-hidden />}
                 {statusLabel[s]}
-                <span className="text-xs">{count(s)}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-        <Link href="/host" className="text-sm font-semibold text-ink/70 underline underline-offset-4">
-          Organising one? Open the console →
+              </>
+            ),
+            count: items ? count(s) : undefined,
+          }))}
+        />
+        <Link href="/host" className="link inline-flex items-center gap-1 text-sm">
+          Organising one? Open the console
+          <Icon name="arrowRight" size={15} />
         </Link>
       </div>
 
-      {err && <p className="mt-10 text-chili-deep">Couldn&apos;t load tournaments. Is the API running?</p>}
-      {!items && !err && (
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-80 skeleton rounded-3xl" />
-          ))}
-        </div>
-      )}
-      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <AnimatePresence mode="popLayout">
-          {shown.map((t, i) => (
-            <Card key={t._id} t={t} i={i} />
-          ))}
-        </AnimatePresence>
-      </div>
-      {items && shown.length === 0 && <p className="mt-6 text-ink/60">Nothing here right now.</p>}
+      <section aria-label={`${statusLabel[tab]} tournaments`} className="mt-4 max-w-4xl">
+        {err ? (
+          <div className="mt-4">
+            <ErrorState message="Couldn't load tournaments." onRetry={load} />
+          </div>
+        ) : !items ? (
+          <SkeletonRows />
+        ) : shown.length === 0 ? (
+          <EmptyState
+            className="mt-4"
+            icon="trophy"
+            title={emptyCopy[tab].title}
+            body={emptyCopy[tab].body}
+            action={
+              other ? (
+                <button type="button" onClick={() => setTab(other)} className="btn-secondary">
+                  See {statusLabel[other].toLowerCase()} ({count(other)})
+                </button>
+              ) : (
+                <Link href="/host" className="btn-secondary">
+                  Host a tournament
+                </Link>
+              )
+            }
+          />
+        ) : (
+          <ul>
+            {shown.map((t) => (
+              <Row key={t._id} t={t} />
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }

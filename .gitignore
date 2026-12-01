@@ -49,3 +49,4 @@ next-env.d.ts
 /e2e/.report/
 /e2e/.auth/
 /playwright/.cache/
+.design-shots.mjs

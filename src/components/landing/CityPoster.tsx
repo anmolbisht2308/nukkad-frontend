@@ -1,5 +1,5 @@
-/* Instant, zero-JS stand-in for the 3D city: a night skyline with twinkling windows,
-   a glowing street grid and pulsing pins. Shown immediately (fast first paint) and kept
+/* Instant, zero-JS stand-in for the 3D city: a still night skyline with lit windows,
+   a street grid and softly pulsing pins (the pins are the "live" signal; nothing else moves). Shown immediately (fast first paint) and kept
    on devices where the 3D scene is skipped. Deterministic so server and client match. */
 
 function rand(seed: number) {
@@ -44,10 +44,10 @@ export function CityPoster() {
   return (
     <div aria-hidden className="absolute inset-0 overflow-hidden bg-ink">
       <div className="absolute inset-0 bg-[radial-gradient(120%_70%_at_50%_30%,#221d47_0%,#120f24_45%,#0b0b0f_80%)]" />
-      <div className="city-stars absolute inset-0 opacity-70" />
+      <div className="city-stars absolute inset-0 opacity-60" style={{ animation: "none" }} />
       {/* street grid receding into the distance */}
       <div className="absolute inset-x-[-50%] bottom-0 h-[42%] [perspective:420px]">
-        <div className="city-grid absolute inset-0 origin-bottom [transform:rotateX(62deg)]" />
+        <div className="city-grid absolute inset-0 origin-bottom opacity-70 [transform:rotateX(62deg)]" style={{ animation: "none" }} />
       </div>
       {/* on phones the copy sits low, so the skyline rises above it; on wider screens it sits behind */}
       <div className="absolute inset-x-0 bottom-[56%] h-[26%] sm:bottom-[28%] sm:h-[46%]">
@@ -69,18 +69,15 @@ export function CityPoster() {
           <rect key={`f${i}`} x={b.x} y={400 - b.h} width={b.w} height={b.h} rx={2} fill="url(#cp-front)" />
         ))}
         {WINDOWS.map((w, i) => (
-          <rect key={`w${i}`} className="city-window" style={{ animationDelay: `${w.d}s` }} x={w.x} y={w.y} width={5} height={7} rx={1} fill={w.c} />
+          <rect key={`w${i}`} opacity={0.35 + (w.d / 6) * 0.6} x={w.x} y={w.y} width={5} height={7} rx={1} fill={w.c} />
         ))}
       </svg>
       {PINS.map((p, i) => (
         <span key={i} className="absolute" style={{ left: p.l, top: p.t }}>
-          <span className="city-pin" style={{ background: p.c, boxShadow: `0 0 18px 4px ${p.c}`, animationDelay: p.d }} />
+          <span className="city-pin" style={{ background: p.c, boxShadow: `0 0 14px 3px ${p.c}`, animationName: "none", animationDelay: p.d }} />
         </span>
       ))}
       </div>
-      {/* headlights sweeping along the main road */}
-      <span className="city-car absolute bottom-[24%] h-[3px] w-16 rounded-full bg-gradient-to-r from-transparent via-amber-300 to-transparent" />
-      <span className="city-car city-car-2 absolute bottom-[16%] h-[3px] w-24 rounded-full bg-gradient-to-r from-transparent via-saffron to-transparent" />
     </div>
   );
 }

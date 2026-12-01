@@ -1,11 +1,11 @@
 "use client";
 
-import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/Auth";
 import { api, type Theme } from "@/lib/api";
 import type { Creator } from "@/lib/social";
 import { toast } from "@/components/ui/Toast";
+import { BizAvatar, EmptyState, PageHeader } from "@/components/ui/Primitives";
 
 type Campaign = {
   _id: string;
@@ -17,12 +17,20 @@ type Campaign = {
   deal?: { title: string; claimedCount: number; redeemedCount: number; limit: number };
 };
 
-const statusStyle: Record<Campaign["status"], string> = {
-  requested: "bg-sun/30 text-amber-800",
-  accepted: "bg-sky/20 text-sky-800",
-  declined: "bg-ink/5 text-ink/60",
-  posted: "bg-saffron/20 text-orange-800",
-  completed: "bg-mint/25 text-emerald-800",
+const statusBadge: Record<Campaign["status"], string> = {
+  requested: "badge-warning",
+  accepted: "badge-info",
+  declined: "badge",
+  posted: "badge-accent",
+  completed: "badge-success",
+};
+
+const statusText: Record<Campaign["status"], string> = {
+  requested: "New request",
+  accepted: "Accepted",
+  declined: "Declined",
+  posted: "Posted",
+  completed: "Completed",
 };
 
 export default function CreatorStudio() {
@@ -32,6 +40,7 @@ export default function CreatorStudio() {
   const [loaded, setLoaded] = useState(false);
   const [form, setForm] = useState({ handle: "", name: "", platform: "instagram", followers: 1000, niches: "food", area: "", ratePerPost: 1000, bio: "" });
   const [urls, setUrls] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
 
   const load = () =>
     api<{ creator: Creator | null; campaigns: Campaign[] }>("/api/creators/me").then((r) => {
@@ -48,11 +57,19 @@ export default function CreatorStudio() {
 
   if (ready && !user)
     return (
-      <main className="mx-auto max-w-md px-5 pt-36 text-center">
-        <p className="text-5xl">📸</p>
-        <h1 className="mt-3 font-display text-4xl font-extrabold">Creator studio</h1>
-        <p className="mt-2 text-ink/60">Get paid by local businesses for posts your followers love.</p>
-        <button onClick={() => withLogin()} className="btn-primary mt-6">Log in</button>
+      <main className="page-narrow">
+        <PageHeader title="Creator studio" description="Get paid by local businesses for posts your followers love." />
+        <EmptyState
+          className="mt-8"
+          icon="camera"
+          title="Log in to set up your profile"
+          body="Businesses find you in the marketplace and send campaign requests here."
+          action={
+            <button onClick={() => withLogin()} className="btn-primary">
+              Log in
+            </button>
+          }
+        />
       </main>
     );
 
@@ -66,85 +83,174 @@ export default function CreatorStudio() {
     }
   };
 
-  return (
-    <main className="mx-auto max-w-5xl px-5 pb-24 pt-28">
-      <p className="text-sm font-semibold uppercase tracking-widest text-saffron-deep">Creator studio</p>
-      <h1 className="font-display text-5xl font-extrabold tracking-tight">{creator ? `@${creator.handle}` : "Set up your creator profile"}</h1>
+  const open = campaigns.filter((c) => c.status === "requested").length;
 
-      <div className="mt-8 grid gap-6 md:grid-cols-[1fr_1.2fr]">
-        <form
-          className="space-y-3 rounded-3xl bg-white p-6"
-          onSubmit={(e) => {
-            e.preventDefault();
-            act(
-              () =>
-                api("/api/creators/me", {
-                  body: { ...form, followers: Number(form.followers), ratePerPost: Number(form.ratePerPost), niches: form.niches.split(",").map((s) => s.trim()).filter(Boolean), area: form.area || undefined, bio: form.bio || undefined },
-                }),
-              "Profile saved — you're in the marketplace"
-            );
-          }}
-        >
-          <h2 className="font-display text-2xl font-bold">Profile</h2>
-          <div className="grid grid-cols-2 gap-3">
-            <input required value={form.handle} onChange={(e) => setForm({ ...form, handle: e.target.value })} placeholder="@handle" className="rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none focus:border-saffron" />
-            <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Display name" className="rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none focus:border-saffron" />
-            <select aria-label="Platform" value={form.platform} onChange={(e) => setForm({ ...form, platform: e.target.value })} className="rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none">
+  const profile = (
+    <section aria-labelledby="profile-title" className={`panel p-4 sm:p-5 ${creator ? "" : "order-first"}`}>
+      <h2 id="profile-title" className="section-title">
+        Profile
+      </h2>
+      <p className="section-desc mb-5">{creator ? "This is what businesses see in the marketplace." : "Fill this in to appear in the marketplace."}</p>
+      <form
+        className="space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setSaving(true);
+          await act(
+            () =>
+              api("/api/creators/me", {
+                body: { ...form, followers: Number(form.followers), ratePerPost: Number(form.ratePerPost), niches: form.niches.split(",").map((s) => s.trim()).filter(Boolean), area: form.area || undefined, bio: form.bio || undefined },
+              }),
+            "Profile saved — you're in the marketplace"
+          );
+          setSaving(false);
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          <div>
+            <label htmlFor="cr-handle" className="label">
+              Handle
+            </label>
+            <input id="cr-handle" required value={form.handle} onChange={(e) => setForm({ ...form, handle: e.target.value })} placeholder="@handle" autoComplete="off" className="input" />
+          </div>
+          <div>
+            <label htmlFor="cr-name" className="label">
+              Display name
+            </label>
+            <input id="cr-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Display name" className="input" />
+          </div>
+          <div>
+            <label htmlFor="cr-platform" className="label">
+              Platform
+            </label>
+            <select id="cr-platform" value={form.platform} onChange={(e) => setForm({ ...form, platform: e.target.value })} className="input capitalize">
               {["instagram", "youtube", "facebook", "moj"].map((p) => (
-                <option key={p}>{p}</option>
+                <option key={p} value={p}>
+                  {p[0].toUpperCase() + p.slice(1)}
+                </option>
               ))}
             </select>
-            <input type="number" min={0} value={form.followers} onChange={(e) => setForm({ ...form, followers: Number(e.target.value) })} placeholder="Followers" className="rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none" />
-            <input value={form.niches} onChange={(e) => setForm({ ...form, niches: e.target.value })} placeholder="food, cafes" className="rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none" />
-            <input type="number" min={0} value={form.ratePerPost} onChange={(e) => setForm({ ...form, ratePerPost: Number(e.target.value) })} placeholder="₹ per post" className="rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none" />
           </div>
-          <input value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} placeholder="Area (e.g. Civil Lines)" className="w-full rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none" />
-          <textarea value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="Short bio" className="h-24 w-full rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none" />
-          <button className="btn-primary w-full">{creator ? "Save changes" : "Create profile"}</button>
-        </form>
+          <div>
+            <label htmlFor="cr-followers" className="label">
+              Followers
+            </label>
+            <input id="cr-followers" type="number" min={0} inputMode="numeric" value={form.followers} onChange={(e) => setForm({ ...form, followers: Number(e.target.value) })} placeholder="Followers" className="input tabular-nums" />
+          </div>
+          <div>
+            <label htmlFor="cr-niches" className="label">
+              Niches
+            </label>
+            <input id="cr-niches" value={form.niches} onChange={(e) => setForm({ ...form, niches: e.target.value })} placeholder="food, cafes" className="input" aria-describedby="cr-niches-hint" />
+            <p id="cr-niches-hint" className="hint">
+              Separate with commas.
+            </p>
+          </div>
+          <div>
+            <label htmlFor="cr-rate" className="label">
+              Rate per post (₹)
+            </label>
+            <input id="cr-rate" type="number" min={0} inputMode="numeric" value={form.ratePerPost} onChange={(e) => setForm({ ...form, ratePerPost: Number(e.target.value) })} placeholder="₹ per post" className="input tabular-nums" />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="cr-area" className="label">
+            Area
+          </label>
+          <input id="cr-area" value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} placeholder="Area (e.g. Civil Lines)" className="input" />
+        </div>
+        <div>
+          <label htmlFor="cr-bio" className="label">
+            Short bio
+          </label>
+          <textarea id="cr-bio" rows={3} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="Short bio" className="input" />
+        </div>
+        <button disabled={saving} className="btn-primary w-full sm:w-auto lg:w-full">
+          {saving ? "Saving…" : creator ? "Save changes" : "Create profile"}
+        </button>
+      </form>
+    </section>
+  );
 
-        <section>
-          <h2 className="font-display text-2xl font-bold">Campaign requests</h2>
-          {loaded && campaigns.length === 0 && <p className="mt-3 rounded-3xl bg-white p-6 text-ink/60">{creator ? "No requests yet. Businesses find you in the marketplace." : "Create your profile to start receiving requests."}</p>}
-          <div className="mt-3 space-y-3">
-            {campaigns.map((c, i) => (
-              <motion.div key={c._id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }} className="rounded-3xl bg-white p-5">
-                <div className="flex items-start gap-3">
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-2xl" style={{ background: `linear-gradient(135deg, ${c.business.theme.from}, ${c.business.theme.to})` }}>{c.business.emoji}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-display text-lg font-bold leading-tight">{c.business.name}</p>
-                    <p className="text-sm text-ink/60">₹{c.budget.toLocaleString("en-IN")} · {c.business.area}</p>
+  return (
+    <main className="page">
+      <PageHeader
+        eyebrow="Creator studio"
+        title={creator ? `@${creator.handle}` : "Set up your creator profile"}
+        description={creator ? "Campaign requests from local businesses, and your marketplace profile." : "Get paid by local businesses for posts your followers love."}
+      />
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <section aria-labelledby="camp-title" className="min-w-0">
+          <h2 id="camp-title" className="section-title mb-3">
+            Campaign requests {open > 0 && <span className="badge-warning ml-1 align-[2px]">{open} new</span>}
+          </h2>
+          {!loaded ? (
+            <div aria-hidden className="space-y-3">
+              {[0, 1].map((i) => (
+                <div key={i} className="skeleton h-32" />
+              ))}
+            </div>
+          ) : campaigns.length === 0 ? (
+            <EmptyState icon="inbox" title="No requests yet" body={creator ? "Businesses find you in the marketplace. Requests land here." : "Create your profile to start receiving requests."} />
+          ) : (
+            <ul className="panel divide-y divide-line">
+              {campaigns.map((c) => (
+                <li key={c._id} className="p-4 sm:p-5">
+                  <div className="flex items-start gap-3">
+                    <BizAvatar b={c.business} size={44} />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold leading-snug text-ink">{c.business.name}</p>
+                      <p className="text-sm text-ink-3">
+                        <span className="font-medium tabular-nums text-ink-2">₹{c.budget.toLocaleString("en-IN")}</span> · {c.business.area}
+                      </p>
+                    </div>
+                    <span className={`${statusBadge[c.status]} shrink-0`}>{statusText[c.status]}</span>
                   </div>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusStyle[c.status]}`}>{c.status}</span>
-                </div>
-                <p className="mt-3 text-sm text-ink/70">{c.brief}</p>
-                {c.deal && c.status !== "requested" && c.status !== "declined" && (
-                  <p className="mt-3 rounded-xl bg-cream px-3 py-2 text-xs">
-                    Your tracked deal <b>{c.deal.title}</b>: {c.deal.claimedCount} claimed · <b>{c.deal.redeemedCount} walked in</b>
-                  </p>
-                )}
-                {c.status === "requested" && (
-                  <div className="mt-3 flex gap-2">
-                    <button onClick={() => act(() => api(`/api/campaigns/${c._id}/respond`, { body: { accept: true } }), "Accepted! Your tracked deal is live")} className="btn-primary flex-1 py-2.5">Accept</button>
-                    <button onClick={() => act(() => api(`/api/campaigns/${c._id}/respond`, { body: { accept: false } }), "Declined")} className="flex-1 rounded-2xl bg-ink/5 py-2.5 font-semibold">Decline</button>
-                  </div>
-                )}
-                {c.status === "accepted" && (
-                  <form
-                    className="mt-3 flex gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      act(() => api(`/api/campaigns/${c._id}/posted`, { body: { postUrl: urls[c._id] } }), "Marked as posted");
-                    }}
-                  >
-                    <input required type="url" value={urls[c._id] ?? ""} onChange={(e) => setUrls({ ...urls, [c._id]: e.target.value })} placeholder="Link to your post" className="w-full rounded-2xl border-2 border-ink/10 px-4 py-2.5 outline-none" />
-                    <button className="btn-primary py-2.5">Posted</button>
-                  </form>
-                )}
-              </motion.div>
-            ))}
-          </div>
+                  <p className="mt-3 text-sm text-ink-2">{c.brief}</p>
+                  {c.deal && c.status !== "requested" && c.status !== "declined" && (
+                    <p className="mt-3 rounded-md bg-subtle px-3 py-2 text-sm text-ink-2">
+                      Tracked deal <span className="font-medium text-ink">{c.deal.title}</span>: <span className="tabular-nums">{c.deal.claimedCount}</span> claimed ·{" "}
+                      <span className="font-semibold tabular-nums text-ink">{c.deal.redeemedCount} walked in</span>
+                    </p>
+                  )}
+                  {c.postUrl && (
+                    <a href={c.postUrl} target="_blank" rel="noreferrer" className="link mt-2 inline-block text-sm">
+                      View post
+                    </a>
+                  )}
+                  {c.status === "requested" && (
+                    <div className="mt-4 grid grid-cols-2 gap-2 sm:flex">
+                      <button onClick={() => act(() => api(`/api/campaigns/${c._id}/respond`, { body: { accept: true } }), "Accepted! Your tracked deal is live")} className="btn-primary">
+                        Accept
+                      </button>
+                      <button onClick={() => act(() => api(`/api/campaigns/${c._id}/respond`, { body: { accept: false } }), "Declined")} className="btn-secondary">
+                        Decline
+                      </button>
+                    </div>
+                  )}
+                  {c.status === "accepted" && (
+                    <form
+                      className="mt-4 flex flex-col gap-2 sm:flex-row"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        act(() => api(`/api/campaigns/${c._id}/posted`, { body: { postUrl: urls[c._id] } }), "Marked as posted");
+                      }}
+                    >
+                      <label htmlFor={`post-${c._id}`} className="sr-only">
+                        Link to your post
+                      </label>
+                      <input id={`post-${c._id}`} required type="url" value={urls[c._id] ?? ""} onChange={(e) => setUrls({ ...urls, [c._id]: e.target.value })} placeholder="Link to your post" className="input min-w-0 flex-1" />
+                      <button className="btn-primary min-h-11">Mark as posted</button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
+
+        {profile}
       </div>
     </main>
   );

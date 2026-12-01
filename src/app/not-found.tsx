@@ -1,20 +1,24 @@
 import Link from "next/link";
+import { Icon } from "@/components/ui/Icon";
 
 export default function NotFound() {
   return (
-    <main className="mx-auto flex min-h-[80svh] max-w-xl flex-col items-center justify-center px-5 pt-24 text-center">
-      <p className="text-6xl" aria-hidden>
-        🛺
-      </p>
-      <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">This corner is empty</h1>
-      <p className="mt-3 text-ink/70">We couldn&apos;t find that page. It may have moved, or the link has a typo.</p>
-      <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <Link href="/pulse" className="btn-primary">
-          See what&apos;s on today
-        </Link>
-        <Link href="/" className="inline-flex min-h-11 items-center rounded-2xl px-5 py-3 font-semibold ring-1 ring-ink/15 hover:bg-ink/5">
-          Go home
-        </Link>
+    <main className="page">
+      <div className="mx-auto flex max-w-md flex-col items-center py-12 text-center sm:py-20">
+        <span className="grid size-12 place-items-center rounded-lg bg-subtle text-ink-3">
+          <Icon name="pin" size={24} />
+        </span>
+        <p className="mt-5 text-sm font-medium tabular-nums text-ink-3">Error 404</p>
+        <h1 className="page-title mt-1">This corner is empty</h1>
+        <p className="mt-2 text-ink-2">We couldn&apos;t find that page. It may have moved, or the link has a typo.</p>
+        <div className="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Link href="/pulse" className="btn-primary">
+            See what&apos;s on today
+          </Link>
+          <Link href="/" className="btn-secondary">
+            Go home
+          </Link>
+        </div>
       </div>
     </main>
   );

@@ -10,13 +10,16 @@ import { useAuth } from "./Auth";
 import { useCity } from "./City";
 import { useLang, type Key } from "./Lang";
 import { useMenu } from "./ui/overlay";
+import { Icon, type IconName } from "./ui/Icon";
 
-const links: { href: string; label: Key; emoji: string }[] = [
-  { href: "/pulse", label: "pulse", emoji: "⚡" },
-  { href: "/play", label: "play", emoji: "🏏" },
-  { href: "/tournaments", label: "compete", emoji: "🏆" },
-  { href: "/creators", label: "creators", emoji: "📸" },
+const links: { href: string; label: Key; icon: IconName }[] = [
+  { href: "/pulse", label: "pulse", icon: "pulse" },
+  { href: "/play", label: "play", icon: "play" },
+  { href: "/tournaments", label: "compete", icon: "trophy" },
+  { href: "/creators", label: "creators", icon: "camera" },
 ];
+
+const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`) || (href === "/play" && path === "/bookings"));
 
 /** Unread notification count, refreshed every 30s and on route change. */
 function useUnread(enabled: boolean, path: string) {
@@ -31,29 +34,45 @@ function useUnread(enabled: boolean, path: string) {
   return enabled ? n : 0;
 }
 
+const menuMotion = { initial: { opacity: 0, y: -4 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -4 }, transition: { duration: 0.12 } };
+
 function CityPicker({ dark }: { dark: boolean }) {
   const { city, cities, setCity } = useCity();
   const [open, setOpen] = useState(false);
   const ref = useMenu<HTMLDivElement>(open, () => setOpen(false));
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" aria-label={`City: ${city.name}`} className={`flex max-w-[8.5rem] items-center gap-1 truncate rounded-full px-2 py-1 text-[11px] font-semibold uppercase tracking-wider transition ${dark ? "bg-mint/15 text-mint hover:bg-mint/25" : "bg-mint/20 text-emerald-700 hover:bg-mint/30"}`}>
-        <span className="truncate">{city.name}</span> <span className="text-[8px]">▼</span>
+      <button
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={`City: ${city.name}`}
+        className={`flex h-8 max-w-[9rem] items-center gap-1 rounded-md px-2 text-sm font-medium transition-colors ${dark ? "text-white/85 hover:bg-white/10" : "text-ink-2 hover:bg-subtle hover:text-ink"}`}
+      >
+        <Icon name="pin" size={15} />
+        <span className="truncate">{city.name}</span>
+        <Icon name="chevronDown" size={14} className="opacity-60" />
       </button>
       <AnimatePresence>
         {open && (
-          <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }} className="absolute left-0 top-8 z-50 w-56 overflow-hidden rounded-2xl bg-white p-1 text-ink shadow-2xl ring-1 ring-ink/5">
+          <motion.div {...menuMotion} role="menu" className="absolute left-0 top-10 z-50 w-60 rounded-lg border border-line bg-surface p-1 text-ink shadow-pop">
+            <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-ink-3">Choose your city</p>
             {cities.map((c) => (
               <button
                 key={c.slug}
+                role="menuitemradio"
+                aria-checked={c.slug === city.slug}
                 onClick={() => {
                   setCity(c.slug);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm hover:bg-ink/5 ${c.slug === city.slug ? "font-semibold" : ""}`}
+                className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-subtle"
               >
-                {c.name}
-                <span className={`rounded-full px-2 py-0.5 text-[10px] ${c.status === "live" ? "bg-mint/20 text-emerald-700" : c.status === "launching" ? "bg-sun/30 text-amber-700" : "bg-ink/5 text-ink/60"}`}>
+                <span className="flex items-center gap-2">
+                  <Icon name="check" size={15} className={c.slug === city.slug ? "text-ink" : "invisible"} />
+                  {c.name}
+                </span>
+                <span className={c.status === "live" ? "badge-success" : c.status === "launching" ? "badge-warning" : "badge"}>
                   {c.status === "live" ? "Live" : c.status === "launching" ? "Launching" : "Soon"}
                 </span>
               </button>
@@ -70,47 +89,72 @@ function AccountMenu({ dark }: { dark: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useMenu<HTMLDivElement>(open, () => setOpen(false));
   if (!user) return null;
-  const items = [
-    { href: "/me", label: "My coupons & points" },
-    { href: "/bookings", label: "My bookings" },
-    { href: "/inbox", label: "Notifications" },
-    { href: "/creator", label: "Creator studio" },
-    ...(user.role === "merchant" || user.role === "admin"
+  const business = user.role === "merchant" || user.role === "admin";
+  const groups: { label?: string; items: { href: string; label: string; icon: IconName }[] }[] = [
+    {
+      items: [
+        { href: "/me", label: "My coupons & points", icon: "ticket" },
+        { href: "/bookings", label: "My bookings", icon: "calendar" },
+        { href: "/inbox", label: "Notifications", icon: "bell" },
+        { href: "/creator", label: "Creator studio", icon: "camera" },
+      ],
+    },
+    ...(business || user.role === "organizer"
       ? [
-          { href: "/merchant", label: "Business dashboard" },
-          { href: "/merchant/venue", label: "Venue calendar" },
+          {
+            label: "Manage",
+            items: [
+              ...(business ? [{ href: "/merchant", label: "Business dashboard", icon: "store" as IconName }, { href: "/merchant/venue", label: "Venue calendar", icon: "calendar" as IconName }] : []),
+              ...(user.role === "organizer" || user.role === "admin" ? [{ href: "/host", label: "Organiser console", icon: "trophy" as IconName }] : []),
+              ...(user.role === "admin" ? [{ href: "/admin", label: "Listings to approve", icon: "check" as IconName }] : []),
+            ],
+          },
         ]
       : []),
-    ...(user.role === "organizer" || user.role === "admin" ? [{ href: "/host", label: "Organiser console" }] : []),
-    ...(user.role === "admin" ? [{ href: "/admin", label: "Listings to approve" }] : []),
-    ...(user.role === "user" ? [{ href: "/list", label: "List your business" }] : []),
+    ...(user.role === "user" ? [{ items: [{ href: "/list", label: "List your business", icon: "plus" as IconName }] }] : []),
   ];
+  const initial = (user.name ?? user.phone).trim().slice(0, 1).toUpperCase();
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} aria-label="Account" aria-expanded={open} aria-haspopup="menu" className={`grid h-8 w-8 place-items-center rounded-full text-xs font-bold ${dark ? "bg-white/15" : "bg-ink text-cream"}`}>
-        {(user.name ?? user.phone).slice(0, 1).toUpperCase()}
+      <button
+        onClick={() => setOpen(!open)}
+        aria-label="Account"
+        aria-expanded={open}
+        className={`grid size-8 place-items-center rounded-full text-[13px] font-semibold transition ${dark ? "bg-white/15 text-white hover:bg-white/25" : "bg-ink text-white hover:bg-ink-2"}`}
+      >
+        {initial}
       </button>
       <AnimatePresence>
         {open && (
-          <>
-            <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }} className="absolute right-0 top-10 z-50 w-60 overflow-hidden rounded-2xl bg-white p-1 text-ink shadow-2xl ring-1 ring-ink/5">
-              <p className="px-3 pb-1 pt-2 text-xs text-ink/60">{user.name ?? `+91 ${user.phone}`}</p>
-              {items.map((i) => (
-                <Link key={i.href} href={i.href} onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2 text-sm hover:bg-ink/5">
-                  {i.label}
-                </Link>
-              ))}
+          <motion.div {...menuMotion} className="absolute right-0 top-10 z-50 w-64 rounded-lg border border-line bg-surface p-1 text-ink shadow-pop">
+            <div className="px-2.5 py-2">
+              <p className="truncate text-sm font-semibold">{user.name ?? "Your account"}</p>
+              <p className="text-xs text-ink-3">+91 {user.phone}</p>
+            </div>
+            {groups.map((g, gi) => (
+              <div key={gi} className="border-t border-line py-1">
+                {g.label && <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-ink-3">{g.label}</p>}
+                {g.items.map((i) => (
+                  <Link key={i.href} href={i.href} onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-subtle">
+                    <Icon name={i.icon} size={16} className="text-ink-3" />
+                    {i.label}
+                  </Link>
+                ))}
+              </div>
+            ))}
+            <div className="border-t border-line pt-1">
               <button
                 onClick={() => {
                   logout();
                   setOpen(false);
                 }}
-                className="block w-full rounded-xl px-3 py-2 text-left text-sm text-chili-deep hover:bg-chili/5"
+                className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-danger hover:bg-danger-soft"
               >
+                <Icon name="logout" size={16} />
                 Log out
               </button>
-            </motion.div>
-          </>
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>
@@ -124,74 +168,77 @@ export function Header() {
   const { lang, setLang, t } = useLang();
   const { scrollY } = useScroll();
   const [pastHero, setPastHero] = useState(false);
-  useMotionValueEvent(scrollY, "change", (y) => setPastHero(y > window.innerHeight * 0.8));
-  // dark glass over the 3D hero, light glass everywhere else
+  useMotionValueEvent(scrollY, "change", (y) => setPastHero(y > window.innerHeight * 0.7));
+  // transparent over the dark landing hero, solid everywhere else
   const dark = path === "/" && !pastHero;
+  const iconBtn = dark ? "text-white/85 hover:bg-white/10 hover:text-white" : "text-ink-2 hover:bg-subtle hover:text-ink";
+
   return (
     <>
-      <motion.header
-        initial={{ y: -30, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-        className={`fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)] transition-colors duration-300 ${dark ? "text-cream" : "text-ink"}`}
+      <header
+        className={`fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)] transition-colors duration-200 ${dark ? "border-b border-transparent text-white" : "border-b border-line bg-cream/90 text-ink backdrop-blur-md"}`}
       >
-        <div className={`mx-2 mt-2 flex max-w-6xl items-center justify-between gap-2 rounded-full py-1.5 pl-2 pr-1.5 backdrop-blur-xl transition-[background-color,box-shadow] duration-300 xs:mx-3 xs:mt-3 xs:pl-3 xs:pr-2 sm:mx-auto sm:px-4 lg:mx-auto ${dark ? "bg-white/[0.06] ring-1 ring-white/10" : "bg-white/80 shadow-[0_8px_30px_-18px_rgba(11,11,15,0.45)] ring-1 ring-ink/[0.06]"}`}>
-          <div className="flex min-w-0 items-center gap-1.5 xs:gap-2">
-            <Link href="/" aria-label={`${BRAND.name} home`} className="flex shrink-0 items-center gap-2 font-display text-xl font-extrabold tracking-tight">
-              <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-saffron to-chili text-base text-white shadow-[0_6px_16px_-6px_#ff7a1a]">न</span>
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+            <Link href="/" aria-label={`${BRAND.name} home`} className="flex shrink-0 items-center gap-2 rounded-md pr-1 font-display text-lg font-bold tracking-tight">
+              <span className="grid size-7 place-items-center rounded-md bg-accent text-[15px] font-bold text-ink">न</span>
               <span className="hidden sm:inline">{BRAND.name}</span>
             </Link>
             <CityPicker dark={dark} />
           </div>
-          <nav className="hidden items-center gap-1 text-sm font-medium md:flex">
-            {links.map((l) => (
-              <Link key={l.href} href={l.href} className="relative rounded-full px-3 py-1.5">
-                {path.startsWith(l.href) && <motion.span layoutId="nav-pill" className={`absolute inset-0 rounded-full ${dark ? "bg-white/10" : "bg-ink/5"}`} />}
-                <span className="relative">{t(l.label)}</span>
-              </Link>
-            ))}
+
+          <nav aria-label="Sections" className="hidden h-full items-stretch gap-1 md:flex">
+            {links.map((l) => {
+              const active = isActive(path, l.href);
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative flex items-center px-3 text-sm font-medium transition-colors ${active ? (dark ? "text-white" : "text-ink") : dark ? "text-white/70 hover:text-white" : "text-ink-3 hover:text-ink"}`}
+                >
+                  {t(l.label)}
+                  {active && <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-accent" />}
+                </Link>
+              );
+            })}
           </nav>
-          <div className="flex shrink-0 items-center gap-1 xs:gap-1.5">
-            <button onClick={() => setLang(lang === "en" ? "hi" : "en")} aria-label="Switch language" className={`grid h-8 min-w-8 place-items-center rounded-full px-2 text-xs font-bold transition ${dark ? "bg-white/10 hover:bg-white/20" : "bg-ink/5 hover:bg-ink/10"}`}>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <button onClick={() => setLang(lang === "en" ? "hi" : "en")} aria-label="Switch language" title={lang === "en" ? "हिंदी में देखें" : "View in English"} className={`grid h-8 min-w-8 place-items-center rounded-md px-1.5 text-[13px] font-semibold transition-colors ${iconBtn}`}>
               {lang === "en" ? "हिं" : "EN"}
             </button>
             {user && (
-              <Link href="/inbox" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className={`relative grid h-8 w-8 place-items-center rounded-full ${dark ? "bg-white/10" : "bg-ink/5"}`}>
-                <motion.span key={unread} animate={unread ? { rotate: [0, -18, 14, -8, 0] } : {}} transition={{ duration: 0.6 }}>
-                  🔔
-                </motion.span>
-                <AnimatePresence>
-                  {unread > 0 && (
-                    <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-chili-deep px-1 text-[10px] font-bold text-white">
-                      {unread > 9 ? "9+" : unread}
-                    </motion.span>
-                  )}
-                </AnimatePresence>
+              <Link href="/inbox" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className={`relative grid size-8 place-items-center rounded-md transition-colors ${iconBtn}`}>
+                <Icon name="bell" size={18} />
+                {unread > 0 && (
+                  <span className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-white ring-2 ring-cream">
+                    {unread > 9 ? "9+" : unread}
+                  </span>
+                )}
               </Link>
             )}
             {user ? (
-              <AccountMenu dark={dark} />
+              <span className="ml-1"><AccountMenu dark={dark} /></span>
             ) : (
-              <button onClick={() => withLogin()} className={`h-8 rounded-full px-3.5 text-sm font-semibold transition active:scale-95 xs:px-4 ${dark ? "bg-cream text-ink" : "bg-ink text-cream"}`}>
+              <button onClick={() => withLogin()} className={`ml-1 ${dark ? "btn btn-sm bg-white text-ink hover:bg-white/90" : "btn-primary btn-sm"}`}>
                 {t("login")}
               </button>
             )}
           </div>
         </div>
-      </motion.header>
+      </header>
 
-      {/* app-style floating tab bar on phones and folded foldables */}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-50 px-3 pb-[calc(0.6rem+env(safe-area-inset-bottom))] md:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-5 rounded-[1.6rem] bg-ink/90 p-1.5 text-cream shadow-[0_18px_40px_-16px_rgba(11,11,15,0.65)] ring-1 ring-white/10 backdrop-blur-xl">
-          {[{ href: "/", label: "home" as Key, emoji: "🏠" }, ...links.slice(0, 3), { href: "/me", label: "me" as Key, emoji: "🙂" }].map((l) => {
-            const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
+      {/* phones: app-style tab bar, thumb-reachable */}
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+        <div className="mx-auto grid h-16 max-w-md grid-cols-5">
+          {[{ href: "/", label: "home" as Key, icon: "home" as IconName }, ...links.slice(0, 3), { href: "/me", label: "me" as Key, icon: "user" as IconName }].map((l) => {
+            const active = isActive(path, l.href);
             return (
-              <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined} className="relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[1.2rem] text-[10px] font-semibold xs:text-[11px]">
-                {active && <motion.span layoutId="tab-bubble" transition={{ type: "spring", stiffness: 500, damping: 38 }} className="absolute inset-0 rounded-[1.2rem] bg-gradient-to-br from-saffron to-chili shadow-[0_8px_20px_-8px_#ff7a1a]" />}
-                <motion.span animate={{ scale: active ? 1.12 : 1, y: active ? -1 : 0 }} className="relative text-[1.15rem] leading-none">
-                  {l.emoji}
-                </motion.span>
-                <span className={`relative ${active ? "text-white" : "text-cream/60"}`}>{t(l.label)}</span>
+              <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined} className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${active ? "text-ink" : "text-ink-3"}`}>
+                {active && <span className="absolute inset-x-6 top-0 h-0.5 rounded-b-full bg-accent" />}
+                <Icon name={l.icon} size={22} strokeWidth={active ? 2 : 1.75} />
+                <span>{t(l.label)}</span>
               </Link>
             );
           })}

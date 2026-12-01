@@ -35,7 +35,7 @@ export const viewport: Viewport = { themeColor: "#0B0B0F", width: "device-width"
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${deva.variable} antialiased`}>
-      <body className="pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-0">
+      <body className="pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         <LangProvider>
         <AuthProvider>
           <CityProvider>

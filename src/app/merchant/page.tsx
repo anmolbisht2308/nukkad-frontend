@@ -1,12 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/Auth";
 import Link from "next/link";
 import { api, assetUrl, ApiError, isLive, type Business, type Deal } from "@/lib/api";
-import { untilIST, whenIST } from "@/lib/format";
+import { kindLabel, untilIST, whenIST } from "@/lib/format";
 import { toast } from "@/components/ui/Toast";
+import { Icon, WhatsAppIcon } from "@/components/ui/Icon";
+import { BizAvatar, EmptyState, ErrorState, PageHeader, SectionHeader, Stars } from "@/components/ui/Primitives";
 
 type CampaignRow = {
   _id: string;
@@ -30,7 +32,7 @@ async function toDataUrl(file: File): Promise<string> {
 
 type Stats = { followers: number; notify: number; claimed: number; redeemed: number; conversion: number; deals: Deal[]; recent: { _id: string; code: string; redeemedAt: string; deal: { title: string } }[] };
 
-// Common parking spots; "Use my location" uses the phone's GPS instead.
+// Common parking spots; "Use GPS" uses the phone's location instead.
 const SPOTS: { label: string; c: [number, number] }[] = [
   { label: "Civil Lines market gate", c: [79.4205, 28.3592] },
   { label: "Rajendra Nagar main road", c: [79.4418, 28.3745] },
@@ -42,90 +44,148 @@ const SPOTS: { label: string; c: [number, number] }[] = [
 
 const isPublic = (b: Business) => !b.status || b.status === "live";
 
-/** Waiting for approval / sent back, plus editing the listing's details. */
-function ListingStatus({ biz, onSaved }: { biz: Business; onSaved: () => Promise<void> }) {
+/* ───────── listing status & details ───────── */
+
+/** Calm inline alert while a listing waits for approval or was sent back. */
+function StatusAlert({ biz }: { biz: Business }) {
+  if (biz.status === "pending")
+    return (
+      <div role="status" className="flex gap-3 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3">
+        <Icon name="clock" size={18} className="mt-0.5 text-warning" />
+        <div className="min-w-0 text-sm">
+          <p className="font-semibold text-ink">Waiting for approval</p>
+          <p className="mt-0.5 text-ink-2">We check every new listing, usually within a day. You&apos;ll get a notification when it&apos;s live. Meanwhile, add a cover photo.</p>
+        </div>
+      </div>
+    );
+  if (biz.status === "rejected")
+    return (
+      <div role="alert" className="flex gap-3 rounded-lg border border-danger/20 bg-danger-soft px-4 py-3">
+        <Icon name="edit" size={18} className="mt-0.5 text-danger" />
+        <div className="min-w-0 text-sm">
+          <p className="font-semibold text-ink">Needs a change before it goes live</p>
+          {biz.reviewNote && (
+            <p className="mt-0.5 text-ink">
+              <span className="font-semibold">From Nukkad:</span> {biz.reviewNote}
+            </p>
+          )}
+          <p className="mt-0.5 text-ink-2">Fix the details below and save. It goes back into the queue automatically.</p>
+        </div>
+      </div>
+    );
+  return null;
+}
+
+/** Edit the listing's public details. Always open when the listing was sent back. */
+function ListingDetails({ biz, onSaved, forceOpen = false }: { biz: Business; onSaved: () => Promise<void>; forceOpen?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const pending = biz.status === "pending";
   const rejected = biz.status === "rejected";
-  const share = `${typeof window === "undefined" ? "" : window.location.origin}/b/${biz.slug}`;
+  const open = editing || forceOpen;
+  const fields = [
+    ["name", "Name", biz.name],
+    ["area", "Area", biz.area],
+    ["address", "Address", biz.address],
+    ["phone", "Phone", biz.phone],
+    ["hours", "Hours", biz.hours],
+    ["tagline", "One line about you", biz.tagline],
+  ] as const;
+  const form = (
+    <form
+      className="grid gap-4 sm:grid-cols-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        const body = Object.fromEntries(["name", "area", "address", "phone", "hours", "tagline", "description"].map((k) => [k, String(f.get(k) ?? "").trim()]));
+        setBusy(true);
+        try {
+          await api(`/api/merchant/businesses/${biz._id}`, { method: "PATCH", body });
+          await onSaved();
+          setEditing(false);
+          toast.success(rejected ? "Sent for approval again" : "Saved", { emoji: "✅" });
+        } catch (x) {
+          toast.error(x);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {fields.map(([k, label, v]) => (
+        <div key={k} className={forceOpen ? "" : "sm:col-span-2"}>
+          <label htmlFor={`biz-${k}`} className="label">{label}</label>
+          <input id={`biz-${k}`} name={k} defaultValue={v ?? ""} required={k === "name" || k === "area"} className="input" />
+        </div>
+      ))}
+      <div className="sm:col-span-2">
+        <label htmlFor="biz-description" className="label">More details</label>
+        <textarea id="biz-description" name="description" defaultValue={biz.description ?? ""} rows={3} maxLength={600} className="input" />
+      </div>
+      <div className="flex flex-wrap gap-2 sm:col-span-2">
+        <button disabled={busy} className="btn-primary w-full sm:w-auto">{busy ? "Saving…" : rejected ? "Save and send again" : "Save"}</button>
+        {!forceOpen && (
+          <button type="button" onClick={() => setEditing(false)} className="btn-ghost w-full sm:w-auto">Cancel</button>
+        )}
+      </div>
+    </form>
+  );
+  if (forceOpen)
+    return (
+      <section aria-labelledby="details-h" className="panel p-4 sm:p-5">
+        <h2 id="details-h" className="section-title mb-4">Listing details</h2>
+        {form}
+      </section>
+    );
   return (
-    <section className="mt-6 space-y-3">
-      {pending && (
-        <div role="status" className="rounded-3xl bg-sun/25 p-5">
-          <p className="font-display text-xl font-bold">⏳ Waiting for approval</p>
-          <p className="mt-1 text-sm text-ink/70">We check every new listing, usually within a day. You&apos;ll get a notification when it&apos;s live. Meanwhile, add a cover photo below.</p>
-        </div>
-      )}
-      {rejected && (
-        <div role="alert" className="rounded-3xl bg-chili/10 p-5">
-          <p className="font-display text-xl font-bold">✏️ Needs a change before it goes live</p>
-          {biz.reviewNote && <p className="mt-1 text-sm"><span className="font-semibold">From Nukkad:</span> {biz.reviewNote}</p>}
-          <p className="mt-1 text-sm text-ink/70">Fix the details below and save. It goes back into the queue automatically.</p>
-        </div>
-      )}
-      {isPublic(biz) && (
-        <div className="flex flex-wrap items-center gap-2 rounded-3xl bg-white p-4 text-sm">
-          <span className="font-semibold">Your page:</span>
-          <Link href={`/b/${biz.slug}`} className="truncate text-saffron-deep underline underline-offset-4">/b/{biz.slug}</Link>
-          <a
-            href={`https://wa.me/?text=${encodeURIComponent(`Find ${biz.name} on Nukkad: deals, timings and directions ${share}`)}`}
-            target="_blank"
-            rel="noreferrer"
-            className="ml-auto rounded-xl bg-[#25D366] px-3 py-1.5 font-semibold text-ink"
-          >
-            Share on WhatsApp
-          </a>
-        </div>
-      )}
-      <button onClick={() => setEditing((v) => !v)} aria-expanded={editing || rejected} className="text-sm font-semibold underline underline-offset-4">
-        {editing || rejected ? "Listing details" : "Edit listing details"}
-      </button>
-      {(editing || rejected) && (
-        <form
-          className="grid gap-3 rounded-3xl bg-white p-5 sm:grid-cols-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            const body = Object.fromEntries(["name", "area", "address", "phone", "hours", "tagline", "description"].map((k) => [k, String(f.get(k) ?? "").trim()]));
-            setBusy(true);
-            try {
-              await api(`/api/merchant/businesses/${biz._id}`, { method: "PATCH", body });
-              await onSaved();
-              setEditing(false);
-              toast.success(rejected ? "Sent for approval again" : "Saved", { emoji: "✅" });
-            } catch (x) {
-              toast.error(x);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {(
-            [
-              ["name", "Name", biz.name],
-              ["area", "Area", biz.area],
-              ["address", "Address", biz.address],
-              ["phone", "Phone", biz.phone],
-              ["hours", "Hours", biz.hours],
-              ["tagline", "One line about you", biz.tagline],
-            ] as const
-          ).map(([k, label, v]) => (
-            <label key={k} className="block text-sm">
-              <span className="mb-1 block font-semibold">{label}</span>
-              <input name={k} defaultValue={v ?? ""} required={k === "name" || k === "area"} className="w-full rounded-2xl border-2 border-ink/10 px-4 py-2.5 outline-none focus:border-saffron" />
-            </label>
-          ))}
-          <label className="block text-sm sm:col-span-2">
-            <span className="mb-1 block font-semibold">More details</span>
-            <textarea name="description" defaultValue={biz.description ?? ""} rows={3} maxLength={600} className="w-full rounded-2xl border-2 border-ink/10 px-4 py-2.5 outline-none focus:border-saffron" />
-          </label>
-          <button disabled={busy} className="btn-primary sm:col-span-2">{busy ? "Saving…" : rejected ? "Save and send again" : "Save"}</button>
-        </form>
+    <section aria-labelledby="details-h">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="details-h" className="section-title">Listing details</h2>
+        {!open && (
+          <button onClick={() => setEditing(true)} aria-expanded={open} className="btn-ghost btn-sm -mr-2">
+            <Icon name="edit" size={15} /> Edit listing details
+          </button>
+        )}
+      </div>
+      {open ? (
+        <div className="mt-3">{form}</div>
+      ) : (
+        <dl className="mt-2 divide-y divide-line text-sm">
+          {fields
+            .filter(([, , v]) => v)
+            .map(([k, label, v]) => (
+              <div key={k} className="flex gap-3 py-2">
+                <dt className="w-24 shrink-0 text-ink-3">{label}</dt>
+                <dd className="min-w-0 break-words text-ink">{v}</dd>
+              </div>
+            ))}
+        </dl>
       )}
     </section>
   );
 }
+
+/** Public page link + WhatsApp share. */
+function YourPage({ biz }: { biz: Business }) {
+  const share = `${typeof window === "undefined" ? "" : window.location.origin}/b/${biz.slug}`;
+  return (
+    <section aria-labelledby="page-h">
+      <h2 id="page-h" className="section-title">Your page</h2>
+      <Link href={`/b/${biz.slug}`} className="link mt-1 inline-flex max-w-full items-center gap-1 break-all text-sm">
+        /b/{biz.slug}
+        <Icon name="arrowRight" size={14} />
+      </Link>
+      <a
+        href={`https://wa.me/?text=${encodeURIComponent(`Find ${biz.name} on Nukkad: deals, timings and directions ${share}`)}`}
+        target="_blank"
+        rel="noreferrer"
+        className="btn-secondary mt-3 w-full"
+      >
+        <WhatsAppIcon size={16} className="text-[#128C4A]" /> Share on WhatsApp
+      </a>
+    </section>
+  );
+}
+
+/* ───────── reviews ───────── */
 
 type ReviewRow = { _id: string; rating: number; text?: string; visit: string; createdAt: string; user?: { name?: string }; reply?: { text?: string } };
 
@@ -147,70 +207,118 @@ function Reviews({ biz }: { biz: Business }) {
     load();
   }, [load]);
   return (
-    <section className="rounded-3xl bg-white p-6 md:col-span-2">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-2xl font-bold">Reviews</h2>
-        <p className="text-sm text-ink/60">{rating.count ? `★ ${rating.avg.toFixed(1)} from ${rating.count}` : "None yet"}</p>
-      </div>
-      <p className="text-sm text-ink/60">Only customers who redeemed a coupon or played a booking here can review, so every one is from a real visit.</p>
-      <div className="mt-3 divide-y divide-ink/5">
-        {rows?.map((r) => (
-          <div key={r._id} className="py-3 text-sm">
-            <p>
-              <span className="font-semibold text-saffron-deep">{"★".repeat(r.rating)}<span className="text-ink/20">{"★".repeat(5 - r.rating)}</span></span>{" "}
-              <span className="font-semibold">{r.user?.name?.split(" ")[0] ?? "A local"}</span> <span className="text-ink/60">· {whenIST(r.createdAt)}</span>
-            </p>
-            {r.text && <p className="mt-1 text-ink/80">{r.text}</p>}
-            {r.reply?.text ? (
-              <p className="mt-2 rounded-xl bg-cream px-3 py-2"><span className="font-semibold">You replied:</span> {r.reply.text}</p>
-            ) : (
-              <form
-                className="mt-2 flex gap-2"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const text = String(new FormData(e.currentTarget).get("reply") ?? "").trim();
-                  if (text.length < 2) return;
-                  try {
-                    await api(`/api/merchant/reviews/${r._id}/reply`, { body: { text } });
-                    toast.success("Reply posted", { emoji: "💬" });
-                    load();
-                  } catch (x) {
-                    toast.error(x);
-                  }
-                }}
-              >
-                <input name="reply" maxLength={300} placeholder="Say thanks or answer…" aria-label={`Reply to ${r.user?.name ?? "review"}`} className="min-w-0 flex-1 rounded-xl border-2 border-ink/10 px-3 py-2 outline-none focus:border-saffron" />
-                <button className="rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-cream">Reply</button>
-              </form>
-            )}
-          </div>
-        ))}
-      </div>
+    <section aria-labelledby="reviews-h">
+      <SectionHeader
+        id="reviews-h"
+        title="Reviews"
+        description="Only customers who redeemed a coupon or played a booking here can review."
+        action={
+          rating.count ? (
+            <span className="flex items-center gap-2 text-sm text-ink-2">
+              <Stars value={rating.avg} />
+              <span className="tabular-nums">
+                {rating.avg.toFixed(1)} <span className="text-ink-3">({rating.count})</span>
+              </span>
+            </span>
+          ) : null
+        }
+      />
+      {rows === null ? (
+        <div className="space-y-3" aria-hidden>
+          {[0, 1].map((i) => (
+            <div key={i} className="space-y-2 border-b border-line py-3">
+              <div className="skeleton h-4 w-40" />
+              <div className="skeleton h-4 w-full max-w-md" />
+            </div>
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
+        <EmptyState icon="star" title="No reviews yet" body="Reviews appear here after customers redeem a coupon or play at your place." />
+      ) : (
+        <ul className="border-t border-line">
+          {rows.map((r) => (
+            <li key={r._id} className="border-b border-line py-4 text-sm">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Stars value={r.rating} size={13} />
+                <span className="font-semibold text-ink">{r.user?.name?.split(" ")[0] ?? "A local"}</span>
+                <span className="text-ink-3">{whenIST(r.createdAt)}</span>
+              </div>
+              {r.text && <p className="mt-1.5 text-ink-2">{r.text}</p>}
+              {r.reply?.text ? (
+                <p className="mt-3 border-l-2 border-line-strong pl-3 text-ink-2">
+                  <span className="font-semibold text-ink">You replied:</span> {r.reply.text}
+                </p>
+              ) : (
+                <form
+                  className="mt-3 flex gap-2"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const text = String(new FormData(e.currentTarget).get("reply") ?? "").trim();
+                    if (text.length < 2) return;
+                    try {
+                      await api(`/api/merchant/reviews/${r._id}/reply`, { body: { text } });
+                      toast.success("Reply posted", { emoji: "💬" });
+                      load();
+                    } catch (x) {
+                      toast.error(x);
+                    }
+                  }}
+                >
+                  <input name="reply" maxLength={300} placeholder="Say thanks or answer…" aria-label={`Reply to ${r.user?.name ?? "review"}`} className="input min-h-10 flex-1" />
+                  <button className="btn-secondary">Reply</button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
-function Stat({ n, label, accent }: { n: number | string; label: string; accent?: boolean }) {
+/* ───────── page ───────── */
+
+function StatCell({ value, label }: { value: number | string; label: string }) {
   return (
-    <div className={`rounded-3xl p-5 ${accent ? "bg-ink text-cream" : "bg-white"}`}>
-      <p className="font-display text-4xl font-extrabold">{n}</p>
-      <p className={`text-sm ${accent ? "text-cream/60" : "text-ink/60"}`}>{label}</p>
+    <div className="bg-surface px-4 py-3.5 sm:px-5">
+      <p className="stat-value">{value}</p>
+      <p className="stat-label">{label}</p>
     </div>
+  );
+}
+
+function CenteredGate({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
+  return (
+    <main className="page-narrow">
+      <div className="mx-auto flex max-w-sm flex-col items-center pt-8 text-center">
+        <span className="grid size-12 place-items-center rounded-lg bg-subtle text-ink-2">
+          <Icon name="store" size={22} />
+        </span>
+        <h1 className="page-title mt-4">{title}</h1>
+        <p className="page-desc">{body}</p>
+        {children && <div className="mt-6 w-full sm:w-auto">{children}</div>}
+      </div>
+    </main>
   );
 }
 
 export default function Merchant() {
   const { user, ready, withLogin } = useAuth();
   const [items, setItems] = useState<Business[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loadErr, setLoadErr] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [code, setCode] = useState("");
-  const [redeem, setRedeem] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [redeem, setRedeem] = useState<{ ok: boolean; msg: string; code: string } | null>(null);
+  const [redeeming, setRedeeming] = useState(false);
   const [spot, setSpot] = useState(SPOTS[0].label);
   const [hours, setHours] = useState(4);
   const [deal, setDeal] = useState({ title: "", description: "", limit: 100, days: 7 });
+  const [publishing, setPublishing] = useState(false);
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
   const [uploading, setUploading] = useState(false);
+  const codeRef = useRef<HTMLInputElement>(null);
 
   const biz = items.find((b) => b._id === sel);
   const allowed = user?.role === "merchant" || user?.role === "admin";
@@ -223,15 +331,23 @@ export default function Merchant() {
 
   const loadStats = useCallback(async (id: string) => setStats(await api<Stats>(`/api/merchant/businesses/${id}/stats`)), []);
 
+  const fetchBusinesses = useCallback(
+    () =>
+      api<{ items: Business[] }>("/api/merchant/businesses")
+        .then((r) => {
+          setItems(r.items);
+          setSel((s) => s ?? r.items[0]?._id ?? null);
+          setLoadErr(false);
+        })
+        .catch(() => setLoadErr(true))
+        .finally(() => setLoaded(true)),
+    []
+  );
+
   useEffect(() => {
     if (!allowed) return;
-    api<{ items: Business[] }>("/api/merchant/businesses")
-      .then((r) => {
-        setItems(r.items);
-        setSel((s) => s ?? r.items[0]?._id ?? null);
-      })
-      .catch(() => {});
-  }, [allowed]);
+    fetchBusinesses();
+  }, [allowed, fetchBusinesses]);
   useEffect(() => {
     if (!allowed) return;
     api<{ items: CampaignRow[] }>("/api/merchant-campaigns").then((r) => setCampaigns(r.items)).catch(() => {});
@@ -240,7 +356,6 @@ export default function Merchant() {
     if (!sel || !allowed) return;
     api<Stats>(`/api/merchant/businesses/${sel}/stats`).then(setStats).catch(() => {});
   }, [sel, allowed]);
-
 
   const goLive = async (coords?: [number, number]) => {
     if (!biz) return;
@@ -258,157 +373,381 @@ export default function Merchant() {
 
   if (ready && !user)
     return (
-      <main className="mx-auto max-w-md px-5 pt-36 text-center">
-        <h1 className="font-display text-4xl font-extrabold">Business dashboard</h1>
-        <p className="mt-2 text-ink/60">Log in with your business number.</p>
-        <button onClick={() => withLogin()} className="btn-primary mt-6">Log in</button>
-      </main>
+      <CenteredGate title="Business dashboard" body="Log in with your business number to redeem coupons, post deals and see who walked in.">
+        <button onClick={() => withLogin()} className="btn-primary btn-lg w-full sm:w-auto">Log in</button>
+      </CenteredGate>
     );
   if (ready && user && !allowed)
     return (
-      <main className="mx-auto max-w-md px-5 pt-36 text-center">
-        <h1 className="font-display text-4xl font-extrabold">No business yet</h1>
-        <p className="mt-2 text-ink/60">This number isn&apos;t linked to a business. Listing one is free and takes two minutes.</p>
-        <Link href="/list" className="btn-primary mt-6 inline-block">List your business</Link>
+      <CenteredGate title="No business yet" body="This number isn't linked to a business. Listing one is free and takes two minutes.">
+        <Link href="/list" className="btn-primary btn-lg w-full sm:w-auto">List your business</Link>
+      </CenteredGate>
+    );
+
+  const hasVenue = items.some((b) => b.kind === "sports_venue");
+  const isTruck = biz && isPublic(biz) && (biz.kind === "food_truck" || biz.kind === "street_stall");
+  const comingSoon = biz?.opening.status === "coming_soon";
+
+  // ── loading / error / no business ──
+  if (!ready || !loaded || items.length === 0)
+    return (
+      <main className="page">
+        <PageHeader eyebrow="Business dashboard" title={loaded && !loadErr ? "No business on this account" : <><span className="sr-only">Loading…</span><span aria-hidden className="skeleton inline-block h-8 w-56 align-middle" /></>} />
+        <div className="mt-6">
+          {loadErr ? (
+            <ErrorState message="Couldn't load your businesses." onRetry={fetchBusinesses} />
+          ) : loaded ? (
+            <EmptyState icon="store" title="Nothing listed yet" body="List your food truck, café, shop or turf for free. It goes live after a quick check." action={<Link href="/list" className="btn-primary">List your business</Link>} />
+          ) : (
+            <div aria-hidden className="space-y-6">
+              <div className="skeleton h-40 w-full rounded-lg" />
+              <div className="skeleton h-20 w-full rounded-lg" />
+              <div className="skeleton h-56 w-full rounded-lg" />
+            </div>
+          )}
+        </div>
       </main>
     );
 
   return (
-    <main className="mx-auto max-w-5xl px-5 pb-24 pt-28">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-ink/60">Business dashboard</p>
-          <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{biz ? `${biz.emoji} ${biz.name}` : "…"}</h1>
+    <main className="page">
+      {/* Same look as PageHeader, but the actions only move beside the title on wide screens (the business name needs the room) */}
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <p className="eyebrow mb-1">Business dashboard</p>
+          <h1 className="page-title">
+            {biz ? (
+              <span className="flex items-center gap-3">
+                <BizAvatar b={biz} size={40} />
+                <span className="min-w-0 break-words">{biz.name}</span>
+              </span>
+            ) : (
+              "…"
+            )}
+          </h1>
+          {biz && (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
+              <span>{kindLabel[biz.kind]}</span>
+              <span aria-hidden className="text-ink-3">·</span>
+              <span>{biz.area}</span>
+              {biz.status === "pending" ? (
+                <span className="badge-warning">In review</span>
+              ) : biz.status === "rejected" ? (
+                <span className="badge-danger">Sent back</span>
+              ) : isLive(biz) ? (
+                <span className="badge-success"><span className="live-dot" /> Live now</span>
+              ) : null}
+            </p>
+          )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
           {items.length > 1 && (
-            <select aria-label="Choose business" value={sel ?? ""} onChange={(e) => setSel(e.target.value)} className="rounded-2xl border-2 border-ink/10 bg-white px-4 py-2.5 font-medium outline-none">
+            <select aria-label="Choose business" value={sel ?? ""} onChange={(e) => setSel(e.target.value)} className="input min-h-10 w-full py-1.5 text-sm sm:w-auto sm:max-w-[16rem]">
               {items.map((b) => (
                 <option key={b._id} value={b._id}>{b.name}</option>
               ))}
             </select>
           )}
-          <Link href="/list" className="rounded-2xl bg-ink/5 px-4 py-2.5 text-sm font-semibold">+ Add a business</Link>
+          {hasVenue && (
+            <Link href="/merchant/venue" className="btn-secondary">
+              <Icon name="calendar" size={16} /> Venue calendar
+            </Link>
+          )}
+          <Link href="/list" className="btn-secondary">
+            <Icon name="plus" size={16} /> Add a business
+          </Link>
         </div>
-      </div>
+      </header>
 
-      {biz && <ListingStatus biz={biz} onSaved={loadAll} />}
-
-      {stats && (
-        <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat n={stats.redeemed} label="customers walked in" accent />
-          <Stat n={stats.claimed} label="coupons claimed" />
-          <Stat n={`${stats.conversion}%`} label="claim → visit" />
-          <Stat n={biz?.opening.status === "coming_soon" ? stats.notify : stats.followers} label={biz?.opening.status === "coming_soon" ? "waiting for opening" : "followers"} />
+      {biz && (biz.status === "pending" || biz.status === "rejected") && (
+        <div className="mt-6 space-y-6">
+          <StatusAlert biz={biz} />
+          {biz.status === "rejected" && <ListingDetails key={biz._id} biz={biz} onSaved={loadAll} forceOpen />}
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 md:grid-cols-2">
-        {/* redeem */}
-        <section className="rounded-3xl bg-white p-6">
-          <h2 className="font-display text-2xl font-bold">Redeem a coupon</h2>
-          <p className="text-sm text-ink/60">Type the 6-letter code from the customer&apos;s phone.</p>
+      {/* ── counter: redeem + live location / recent ── */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start">
+        <section aria-labelledby="redeem-h" className="panel p-4 sm:p-5">
+          <h2 id="redeem-h" className="section-title">Redeem a coupon</h2>
+          <p className="section-desc">Type the 6-letter code from the customer&apos;s phone.</p>
           <form
             className="mt-4 flex gap-2"
             onSubmit={async (e) => {
               e.preventDefault();
+              if (code.length !== 6 || redeeming) return;
+              setRedeeming(true);
               try {
                 const r = await api<{ deal: { title: string } }>("/api/merchant/redeem", { body: { code } });
-                setRedeem({ ok: true, msg: r.deal.title });
+                setRedeem({ ok: true, msg: r.deal.title, code });
                 setCode("");
                 if (sel) loadStats(sel);
               } catch (x) {
-                setRedeem({ ok: false, msg: (x as ApiError).message });
+                setRedeem({ ok: false, msg: (x as ApiError).message, code });
+              } finally {
+                setRedeeming(false);
+                codeRef.current?.focus();
               }
             }}
           >
-            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 6))} placeholder="ABC123" className="w-full rounded-2xl border-2 border-ink/10 px-4 py-3 text-center font-mono text-2xl tracking-[0.3em] outline-none focus:border-saffron" />
-            <button disabled={code.length !== 6} className="btn-primary">Redeem</button>
+            <label htmlFor="coupon-code" className="sr-only">Coupon code</label>
+            <input
+              ref={codeRef}
+              id="coupon-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s/g, "").slice(0, 6))}
+              placeholder="ABC123"
+              autoComplete="off"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              className="input min-h-14 flex-1 text-center font-mono text-2xl font-semibold uppercase tracking-[0.3em] placeholder:font-normal placeholder:tracking-[0.3em]"
+            />
+            <button disabled={code.length !== 6 || redeeming} className="btn-primary btn-lg min-h-14 px-6">
+              Redeem
+            </button>
           </form>
-          <AnimatePresence mode="wait">
-            {redeem && (
-              <motion.div key={redeem.msg} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0 }} className={`mt-4 rounded-2xl p-4 ${redeem.ok ? "bg-mint/20" : "bg-chili/10"}`}>
-                <p className="font-semibold">{redeem.ok ? "✅ Valid! Give the customer:" : "❌ Can't redeem"}</p>
-                <p className="text-sm">{redeem.msg}</p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          {stats && stats.recent.length > 0 && (
-            <div className="mt-5 border-t border-ink/5 pt-4">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink/60">Recent</p>
-              {stats.recent.slice(0, 5).map((r) => (
-                <p key={r._id} className="flex justify-between py-1 text-sm">
-                  <span className="truncate">{r.deal.title}</span>
-                  <span className="shrink-0 text-ink/60">{whenIST(r.redeemedAt)}</span>
-                </p>
-              ))}
-            </div>
-          )}
+          <div aria-live="polite">
+            <AnimatePresence mode="wait">
+              {redeem && (
+                <motion.div
+                  key={redeem.code + redeem.msg}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.15 }}
+                  className={`mt-4 flex gap-3 rounded-md border p-4 ${redeem.ok ? "border-success/25 bg-success-soft" : "border-danger/20 bg-danger-soft"}`}
+                >
+                  <span className={`grid size-8 shrink-0 place-items-center rounded-full text-white ${redeem.ok ? "bg-success" : "bg-danger"}`}>
+                    <Icon name={redeem.ok ? "check" : "x"} size={18} strokeWidth={2.25} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className={`text-sm font-semibold ${redeem.ok ? "text-success" : "text-danger"}`}>
+                      {redeem.ok ? "Valid. Give the customer:" : "Can't redeem"} <span className="font-mono font-normal text-ink-3">{redeem.code}</span>
+                    </p>
+                    <p className={`mt-0.5 break-words ${redeem.ok ? "text-lg font-semibold text-ink" : "text-ink"}`}>{redeem.msg}</p>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </section>
 
-        {/* live location */}
-        {biz && isPublic(biz) && (biz.kind === "food_truck" || biz.kind === "street_stall") && (
-          <section className="rounded-3xl bg-white p-6">
-            <h2 className="font-display text-2xl font-bold">Where are you parked?</h2>
-            {isLive(biz) ? (
-              <div className="mt-4 rounded-2xl bg-mint/15 p-4">
-                <p className="flex items-center gap-2 font-semibold"><span className="live-dot" /> Live at {biz.live?.spot}</p>
-                <p className="text-sm text-ink/60">{biz.live?.until && untilIST(biz.live.until)}</p>
-                <button
-                  onClick={async () => {
-                    try {
-                      await api(`/api/merchant/businesses/${biz._id}/live`, { method: "DELETE" });
-                      await loadAll();
-                      toast.info("Closed for today", { emoji: "🌙" });
-                    } catch (x) {
-                      toast.error(x);
-                    }
-                  }}
-                  className="mt-3 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-cream"
-                >
-                  Close for today
-                </button>
-              </div>
-            ) : (
-              <div className="mt-4 space-y-3">
-                <select aria-label="Where are you parked" value={spot} onChange={(e) => setSpot(e.target.value)} className="w-full rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none">
-                  {SPOTS.map((s) => (
-                    <option key={s.label}>{s.label}</option>
-                  ))}
-                </select>
-                <label className="flex items-center justify-between text-sm">
-                  Serving for <span className="font-semibold">{hours} hours</span>
-                </label>
-                <input type="range" aria-label="Hours serving" min={1} max={10} value={hours} onChange={(e) => setHours(Number(e.target.value))} className="w-full accent-saffron" />
-                <div className="flex gap-2">
-                  <button onClick={() => goLive()} className="btn-primary flex-1">🚚 Go live here</button>
-                  <button onClick={useGps} className="rounded-2xl bg-ink/5 px-4 font-semibold">📍 GPS</button>
+        <div className="space-y-6">
+          {/* live location */}
+          {biz && isTruck && (
+            <section aria-labelledby="live-h" className="panel p-4 sm:p-5">
+              <h2 id="live-h" className="section-title">Where are you parked?</h2>
+              {isLive(biz) ? (
+                <div className="mt-3">
+                  <p className="flex items-center gap-2 font-semibold text-ink">
+                    <span className="live-dot" /> Live at {biz.live?.spot}
+                  </p>
+                  <p className="mt-0.5 text-sm text-ink-3">{biz.live?.until && `Showing on the map ${untilIST(biz.live.until)}`}</p>
+                  <button
+                    onClick={async () => {
+                      try {
+                        await api(`/api/merchant/businesses/${biz._id}/live`, { method: "DELETE" });
+                        await loadAll();
+                        toast.info("Closed for today", { emoji: "🌙" });
+                      } catch (x) {
+                        toast.error(x);
+                      }
+                    }}
+                    className="btn-secondary mt-4 w-full sm:w-auto"
+                  >
+                    Close for today
+                  </button>
                 </div>
+              ) : (
+                <div className="mt-3 space-y-4">
+                  <div>
+                    <label htmlFor="live-spot" className="label">Spot</label>
+                    <select id="live-spot" value={spot} onChange={(e) => setSpot(e.target.value)} className="input">
+                      {SPOTS.map((s) => (
+                        <option key={s.label}>{s.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <div className="flex items-baseline justify-between">
+                      <label htmlFor="live-hours" className="label">Serving for</label>
+                      <span className="text-sm font-semibold tabular-nums text-ink">{hours} hours</span>
+                    </div>
+                    <input id="live-hours" type="range" min={1} max={10} value={hours} onChange={(e) => setHours(Number(e.target.value))} className="h-10 w-full accent-ink" />
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={() => goLive().catch((x) => toast.error(x))} className="btn-primary flex-1">
+                      <Icon name="truck" size={16} /> Go live here
+                    </button>
+                    <button onClick={useGps} className="btn-secondary" aria-label="Go live at my GPS location">
+                      <Icon name="navigation" size={16} /> GPS
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* recent redemptions */}
+          <section aria-labelledby="recent-h">
+            <h2 id="recent-h" className="section-title">Recent redemptions</h2>
+            {stats === null ? (
+              <div aria-hidden className="mt-2 space-y-2">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="skeleton h-5 w-full" />
+                ))}
               </div>
+            ) : stats.recent.length === 0 ? (
+              <p className="mt-1 text-sm text-ink-3">No coupons redeemed yet. They show up here as customers walk in.</p>
+            ) : (
+              <ul className="mt-1">
+                {stats.recent.slice(0, 5).map((r) => (
+                  <li key={r._id} className="row text-sm">
+                    <span className="min-w-0 flex-1 truncate text-ink">{r.deal.title}</span>
+                    <span className="shrink-0 font-mono text-xs text-ink-3">{r.code}</span>
+                    <span className="shrink-0 text-ink-3">{whenIST(r.redeemedAt)}</span>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
-        )}
+        </div>
+      </div>
 
-        {/* photo */}
-        {biz && (
-          <section className="rounded-3xl bg-white p-6">
-            <h2 className="font-display text-2xl font-bold">Cover photo</h2>
-            <p className="text-sm text-ink/60">Shown on your page and in the city feed.</p>
-            <div className="mt-4 flex items-center gap-4">
-              <div className="relative h-24 w-32 shrink-0 overflow-hidden rounded-2xl" style={{ background: `linear-gradient(135deg, ${biz.theme.from}, ${biz.theme.to})` }}>
+      {/* ── stats strip ── */}
+      <section aria-label="This business at a glance" className="mt-8">
+        {stats ? (
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">
+            <StatCell value={stats.redeemed} label="Customers walked in" />
+            <StatCell value={stats.claimed} label="Coupons claimed" />
+            <StatCell value={`${stats.conversion}%`} label="Claim → visit" />
+            <StatCell value={comingSoon ? stats.notify : stats.followers} label={comingSoon ? "Waiting for opening" : "Followers"} />
+          </div>
+        ) : (
+          <div aria-hidden className="skeleton h-[4.75rem] w-full rounded-lg" />
+        )}
+      </section>
+
+      {/* ── deals & reviews | page, photo, details, campaigns ── */}
+      <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
+        <div className="space-y-10">
+          {biz && isPublic(biz) ? (
+            <>
+              <section aria-labelledby="deals-h">
+                <SectionHeader id="deals-h" title="Deals" description="Customers claim a QR coupon and show it here. Followers get a ping for every new deal." />
+                <form
+                  className="panel grid gap-4 p-4 sm:grid-cols-6 sm:p-5"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setPublishing(true);
+                    try {
+                      await api(`/api/merchant/businesses/${biz._id}/deals`, { body: { ...deal, description: deal.description || undefined } });
+                      setDeal({ title: "", description: "", limit: 100, days: 7 });
+                      loadStats(biz._id);
+                      toast.success("Deal is live", { emoji: "🎟️", description: "It's in the city feed and followers were notified." });
+                    } catch (x) {
+                      toast.error(x);
+                    } finally {
+                      setPublishing(false);
+                    }
+                  }}
+                >
+                  <div className="sm:col-span-6">
+                    <label htmlFor="deal-title" className="label">New deal</label>
+                    <input id="deal-title" required value={deal.title} onChange={(e) => setDeal({ ...deal, title: e.target.value })} placeholder="e.g. Free chai with any roll" className="input" />
+                  </div>
+                  <div className="sm:col-span-6">
+                    <label htmlFor="deal-desc" className="label">Details <span className="font-normal text-ink-3">(optional)</span></label>
+                    <input id="deal-desc" value={deal.description} onChange={(e) => setDeal({ ...deal, description: e.target.value })} placeholder="e.g. Not valid on Sundays" className="input" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 sm:col-span-4">
+                    <div>
+                      <label htmlFor="deal-limit" className="label">Coupons</label>
+                      <input id="deal-limit" type="number" inputMode="numeric" min={1} value={deal.limit} onChange={(e) => setDeal({ ...deal, limit: Number(e.target.value) })} className="input tabular-nums" />
+                    </div>
+                    <div>
+                      <label htmlFor="deal-days" className="label">Runs for (days)</label>
+                      <input id="deal-days" type="number" inputMode="numeric" min={1} max={90} value={deal.days} onChange={(e) => setDeal({ ...deal, days: Number(e.target.value) })} className="input tabular-nums" />
+                    </div>
+                  </div>
+                  <div className="flex items-end sm:col-span-2">
+                    <button disabled={publishing} className="btn-primary min-h-11 w-full">{publishing ? "Publishing…" : "Publish"}</button>
+                  </div>
+                </form>
+
+                {stats === null ? (
+                  <div aria-hidden className="mt-4 space-y-2">
+                    {[0, 1].map((i) => (
+                      <div key={i} className="skeleton h-12 w-full" />
+                    ))}
+                  </div>
+                ) : stats.deals.length === 0 ? (
+                  <p className="mt-4 text-sm text-ink-3">No deals running. Your first deal shows up in the city feed right away.</p>
+                ) : (
+                  <div className="mt-4">
+                    <div className="hidden grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem] gap-4 border-b border-line pb-2 text-xs font-medium text-ink-3 sm:grid">
+                      <span>Deal</span>
+                      <span className="text-right">Used</span>
+                      <span className="text-right">Claimed</span>
+                      <span className="text-right">Limit</span>
+                    </div>
+                    <ul>
+                      {stats.deals.map((d) => (
+                        <li key={d._id} className="grid grid-cols-3 gap-x-4 gap-y-1 border-b border-line py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem] sm:items-center">
+                          <div className="col-span-3 min-w-0 sm:col-span-1">
+                            <p className="break-words font-medium text-ink">{d.title}</p>
+                            {d.endsAt && <p className="text-xs text-ink-3">Ends {whenIST(d.endsAt)}</p>}
+                          </div>
+                          <p className="text-sm tabular-nums sm:text-right">
+                            <span className="font-semibold text-ink">{d.redeemedCount}</span>
+                            <span className="text-ink-3 sm:hidden"> used</span>
+                          </p>
+                          <p className="text-sm tabular-nums sm:text-right">
+                            <span className="font-semibold text-ink">{d.claimedCount}</span>
+                            <span className="text-ink-3 sm:hidden"> claimed</span>
+                          </p>
+                          <p className="text-sm tabular-nums sm:text-right">
+                            <span className="text-ink-2">{d.limit}</span>
+                            <span className="text-ink-3 sm:hidden"> limit</span>
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+
+              <Reviews key={biz._id} biz={biz} />
+            </>
+          ) : (
+            <EmptyState icon="lock" title="Deals and reviews open once you're live" body="As soon as Nukkad approves your listing you can post deals, redeem coupons and reply to reviews." />
+          )}
+        </div>
+
+        <aside className="space-y-8 lg:border-l lg:border-line lg:pl-8">
+          {biz && isPublic(biz) && <YourPage biz={biz} />}
+
+          {/* cover photo */}
+          {biz && (
+            <section aria-labelledby="photo-h">
+              <h2 id="photo-h" className="section-title">Cover photo</h2>
+              <p className="section-desc">Shown on your page and in the city feed.</p>
+              <div className="mt-3 aspect-[16/9] w-full overflow-hidden rounded-lg border border-line" style={biz.photo ? undefined : { background: `${biz.theme.from}1f` }}>
                 {biz.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={assetUrl(biz.photo)} alt="" className="h-full w-full object-cover" />
+                  <img src={assetUrl(biz.photo)} alt={`Cover photo of ${biz.name}`} className="h-full w-full object-cover" />
                 ) : (
-                  <span className="grid h-full place-items-center text-4xl">{biz.emoji}</span>
+                  <span aria-hidden className="grid h-full place-items-center text-5xl">{biz.emoji}</span>
                 )}
               </div>
-              <label className="btn-primary cursor-pointer">
+              <label className={`btn-secondary mt-3 w-full cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${uploading ? "pointer-events-none opacity-60" : ""}`}>
+                <Icon name="camera" size={16} />
                 {uploading ? "Uploading…" : biz.photo ? "Change photo" : "Upload photo"}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
+                  className="sr-only"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
                     if (!f) return;
@@ -425,87 +764,59 @@ export default function Merchant() {
                   }}
                 />
               </label>
-            </div>
-          </section>
-        )}
-
-        {/* creator campaigns */}
-        <section className="rounded-3xl bg-white p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-2xl font-bold">Creator campaigns</h2>
-            <Link href="/creators" className="text-sm font-semibold text-saffron-deep">Hire a creator →</Link>
-          </div>
-          {campaigns.length === 0 && <p className="mt-2 text-sm text-ink/60">No campaigns yet. Local creators post about you and you see exactly how many customers they bring.</p>}
-          <div className="mt-3 divide-y divide-ink/5">
-            {campaigns.map((c) => (
-              <div key={c._id} className="flex items-center gap-3 py-2.5 text-sm">
-                <span className="text-xl">{c.creator.emoji}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">@{c.creator.handle} <span className="font-normal text-ink/60">for {c.business.name}</span></p>
-                  <p className="text-xs text-ink/60">₹{c.budget} · {c.deal ? `${c.deal.redeemedCount} walked in / ${c.deal.claimedCount} claimed` : ""}</p>
-                </div>
-                <span className="rounded-full bg-ink/5 px-2.5 py-1 text-xs font-semibold capitalize">{c.status}</span>
-                {c.status === "posted" && (
-                  <button
-                    onClick={async () => {
-                      await api(`/api/campaigns/${c._id}/complete`, { method: "POST" });
-                      const r = await api<{ items: CampaignRow[] }>("/api/merchant-campaigns");
-                      setCampaigns(r.items);
-                    }}
-                    className="rounded-xl bg-ink px-3 py-1.5 text-xs font-semibold text-cream"
-                  >
-                    Mark done
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-          {items.some((b) => b.kind === "sports_venue") && (
-            <Link href="/merchant/venue" className="mt-4 block rounded-2xl bg-cream px-4 py-3 text-sm font-semibold">🏟️ Open the venue calendar →</Link>
+            </section>
           )}
-        </section>
 
-        {biz && isPublic(biz) && <Reviews biz={biz} />}
+          {biz && biz.status !== "rejected" && <ListingDetails key={biz._id} biz={biz} onSaved={loadAll} />}
 
-        {/* new deal */}
-        {biz && isPublic(biz) && (
-          <section className="rounded-3xl bg-white p-6 md:col-span-2">
-            <h2 className="font-display text-2xl font-bold">Create a deal</h2>
-            <form
-              className="mt-4 grid gap-3 md:grid-cols-[2fr_2fr_1fr_1fr_auto]"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                try {
-                  await api(`/api/merchant/businesses/${biz._id}/deals`, { body: { ...deal, description: deal.description || undefined } });
-                  setDeal({ title: "", description: "", limit: 100, days: 7 });
-                  loadStats(biz._id);
-                  toast.success("Deal is live", { emoji: "🎟️", description: "It's in the city feed and followers were notified." });
-                } catch (x) {
-                  toast.error(x);
-                }
-              }}
-            >
-              <input required value={deal.title} onChange={(e) => setDeal({ ...deal, title: e.target.value })} placeholder="e.g. Free chai with any roll" className="rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none focus:border-saffron" />
-              <input value={deal.description} onChange={(e) => setDeal({ ...deal, description: e.target.value })} placeholder="Details (optional)" className="rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none focus:border-saffron" />
-              <input type="number" min={1} value={deal.limit} onChange={(e) => setDeal({ ...deal, limit: Number(e.target.value) })} title="How many coupons" className="rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none" />
-              <input type="number" min={1} max={90} value={deal.days} onChange={(e) => setDeal({ ...deal, days: Number(e.target.value) })} title="Days it runs" className="rounded-2xl border-2 border-ink/10 px-4 py-3 outline-none" />
-              <button className="btn-primary">Publish</button>
-            </form>
-            <p className="mt-2 text-xs text-ink/60">Limit = number of coupons · days = how long it runs</p>
-            {stats && stats.deals.length > 0 && (
-              <div className="mt-5 divide-y divide-ink/5">
-                {stats.deals.map((d) => (
-                  <div key={d._id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <span className="font-medium">{d.title}</span>
-                    <span className="shrink-0 text-ink/60">{d.redeemedCount} used / {d.claimedCount} claimed / {d.limit}</span>
-                  </div>
+          {/* creator campaigns */}
+          <section aria-labelledby="campaigns-h">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="campaigns-h" className="section-title">Creator campaigns</h2>
+              <Link href="/creators" className="link inline-flex items-center gap-1 text-sm">
+                Hire a creator <Icon name="arrowRight" size={14} />
+              </Link>
+            </div>
+            {campaigns.length === 0 ? (
+              <p className="mt-1 text-sm text-ink-3">No campaigns yet. Local creators post about you and you see exactly how many customers they bring.</p>
+            ) : (
+              <ul className="mt-1">
+                {campaigns.map((c) => (
+                  <li key={c._id} className="row items-start text-sm">
+                    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-md bg-subtle text-lg">{c.creator.emoji}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words font-semibold text-ink">
+                        @{c.creator.handle} <span className="font-normal text-ink-3">for {c.business.name}</span>
+                      </p>
+                      <p className="text-xs tabular-nums text-ink-3">
+                        ₹{c.budget}
+                        {c.deal ? ` · ${c.deal.redeemedCount} walked in / ${c.deal.claimedCount} claimed` : ""}
+                      </p>
+                      {c.status === "posted" && (
+                        <button
+                          onClick={async () => {
+                            try {
+                              await api(`/api/campaigns/${c._id}/complete`, { method: "POST" });
+                              const r = await api<{ items: CampaignRow[] }>("/api/merchant-campaigns");
+                              setCampaigns(r.items);
+                            } catch (x) {
+                              toast.error(x);
+                            }
+                          }}
+                          className="btn-secondary btn-sm mt-2"
+                        >
+                          Mark done
+                        </button>
+                      )}
+                    </div>
+                    <span className={`${c.status === "completed" ? "badge-success" : c.status === "posted" ? "badge-info" : "badge"} capitalize`}>{c.status}</span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </section>
-        )}
+        </aside>
       </div>
-
     </main>
   );
 }

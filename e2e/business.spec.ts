@@ -56,7 +56,7 @@ test.describe("shop owner dashboard", () => {
       await close.click();
       await expect(page.getByText("Closed for today").first()).toBeVisible();
     }
-    await page.getByRole("button", { name: "🚚 Go live here" }).click();
+    await page.getByRole("button", { name: "Go live here" }).click();
     await expect(page.getByText("You're live!").first()).toBeVisible();
   });
 });
@@ -77,7 +77,7 @@ test.describe("venue owner calendar", () => {
     await page.getByRole("button", { name: "Add walk-in" }).click();
     await expect(page.getByText("Walk-in added").first()).toBeVisible();
     await page.getByRole("button", { name: new RegExp(name) }).click();
-    await page.getByRole("button", { name: "✓ Played" }).click();
+    await page.getByRole("button", { name: "Mark played" }).click();
     await expect(page.getByText("Marked as played").first()).toBeVisible();
   });
 
@@ -87,7 +87,7 @@ test.describe("venue owner calendar", () => {
     await page.waitForLoadState("networkidle");
     const freeCells = page.locator("main button:visible:not([disabled])").filter({ hasText: /^₹[\d,]+( 🔥)?$/ });
     await freeCells.nth(info.project.name === "phone" ? 4 : 2).click();
-    await page.getByRole("button", { name: "⛔ Block" }).click();
+    await page.getByRole("button", { name: "Block", exact: true }).click();
     await page.getByPlaceholder("Reason").fill("Net repair");
     await page.getByRole("button", { name: "Block slot" }).click();
     await expect(page.getByText("Slot blocked").first()).toBeVisible();

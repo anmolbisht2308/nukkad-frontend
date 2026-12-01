@@ -1,24 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { animate, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/components/Auth";
 import { useCoupon } from "@/components/ui/Coupon";
 import { api, type Claim } from "@/lib/api";
 import { whenIST } from "@/lib/format";
+import { Icon } from "@/components/ui/Icon";
+import { BizAvatar, EmptyState, ErrorState, PageHeader, Segmented } from "@/components/ui/Primitives";
 
 type Tier = { name: string; emoji: string; next: number | null };
 type Points = { points: number; tier: Tier; history: { _id: string; amount: number; reason: string; createdAt: string }[] };
 type Leader = { name: string; points: number; tier: Tier };
 
-function RollingNumber({ value }: { value: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const c = animate(0, value, { duration: 1.2, ease: [0.22, 1, 0.36, 1], onUpdate: (v) => ref.current && (ref.current.textContent = Math.round(v).toLocaleString("en-IN")) });
-    return () => c.stop();
-  }, [value]);
-  return <span ref={ref}>0</span>;
+function SkeletonList({ n = 3, h = "h-16" }: { n?: number; h?: string }) {
+  return (
+    <div aria-hidden className="space-y-2">
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className={`skeleton ${h}`} />
+      ))}
+    </div>
+  );
 }
 
 export default function Me() {
@@ -26,126 +28,226 @@ export default function Me() {
   const { show } = useCoupon();
   const [tab, setTab] = useState<"coupons" | "points">("coupons");
   const [claims, setClaims] = useState<Claim[] | null>(null);
+  const [claimsErr, setClaimsErr] = useState(false);
   const [pts, setPts] = useState<Points | null>(null);
-  const [leaders, setLeaders] = useState<Leader[]>([]);
+  const [ptsErr, setPtsErr] = useState(false);
+  const [leaders, setLeaders] = useState<Leader[] | null>(null);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    api<{ top: Leader[] }>("/api/leaderboard", { auth: false }).then((r) => setLeaders(r.top)).catch(() => {});
+    api<{ top: Leader[] }>("/api/leaderboard", { auth: false })
+      .then((r) => setLeaders(r.top))
+      .catch(() => setLeaders([]));
   }, []);
   useEffect(() => {
     if (!user) return;
-    api<{ claims: Claim[] }>("/api/me/claims").then((r) => setClaims(r.claims)).catch(() => setClaims([]));
-    api<Points>("/api/me/points").then(setPts).catch(() => {});
-  }, [user]);
+    api<{ claims: Claim[] }>("/api/me/claims")
+      .then((r) => {
+        setClaimsErr(false);
+        setClaims(r.claims);
+      })
+      .catch(() => setClaimsErr(true));
+    api<Points>("/api/me/points")
+      .then((r) => {
+        setPtsErr(false);
+        setPts(r);
+      })
+      .catch(() => setPtsErr(true));
+  }, [user, tick]);
 
   if (ready && !user)
     return (
-      <main className="mx-auto max-w-md px-5 pt-36 text-center">
-        <p className="text-5xl">🙂</p>
-        <h1 className="mt-3 font-display text-4xl font-extrabold">Your Nukkad</h1>
-        <p className="mt-2 text-ink/60">Coupons, bookings and Nukkad Points, all in one place.</p>
-        <button onClick={() => withLogin()} className="btn-primary mt-6">Log in</button>
+      <main className="page-narrow">
+        <PageHeader title="Your Nukkad" description="Coupons, bookings and Nukkad Points, all in one place." />
+        <EmptyState
+          className="mt-8"
+          icon="user"
+          title="Log in to see your coupons and points"
+          body="Everything you claim, book and earn shows up here."
+          action={
+            <button onClick={() => withLogin()} className="btn-primary">
+              Log in
+            </button>
+          }
+        />
       </main>
     );
 
+  const retry = () => setTick((x) => x + 1);
   const progress = pts?.tier.next ? Math.min(100, (pts.points / pts.tier.next) * 100) : 100;
+  const active = claims?.filter((c) => c.status !== "redeemed").length ?? 0;
 
   return (
-    <main className="mx-auto max-w-3xl px-5 pb-24 pt-28">
-      <h1 className="font-display text-5xl font-extrabold tracking-tight">Hi {user?.name ?? "there"} 👋</h1>
+    <main className="page-narrow max-w-3xl">
+      <PageHeader
+        title={`Hi ${user?.name ?? "there"}`}
+        description="Your coupons, bookings and Nukkad Points."
+        actions={
+          <>
+            <Link href="/bookings" className="btn-secondary btn-sm">
+              <Icon name="calendar" size={16} /> My bookings
+            </Link>
+            <Link href="/inbox" className="btn-secondary btn-sm">
+              <Icon name="bell" size={16} /> Notifications
+            </Link>
+          </>
+        }
+      />
 
-      {/* points card */}
-      <motion.div initial={{ opacity: 0, y: 20, rotateX: 20 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} style={{ transformPerspective: 800 }} className="relative mt-6 overflow-hidden rounded-3xl bg-gradient-to-br from-ink via-[#1d1440] to-[#3a1240] p-6 text-cream shadow-xl">
-        <motion.div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-saffron/30 blur-2xl" animate={{ scale: [1, 1.2, 1] }} transition={{ duration: 5, repeat: Infinity }} />
-        <p className="relative text-sm text-cream/60">Nukkad Points</p>
-        <p className="relative font-display text-6xl font-extrabold tracking-tight">
-          🪙 <RollingNumber value={pts?.points ?? 0} />
-        </p>
-        <p className="relative mt-2 text-sm">
-          {pts?.tier.emoji} <b>{pts?.tier.name}</b>
-          {pts?.tier.next ? <span className="text-cream/60"> · {pts.tier.next - pts.points} to the next tier</span> : " · top tier"}
-        </p>
-        <div className="relative mt-3 h-2 overflow-hidden rounded-full bg-white/10">
-          <motion.div initial={{ width: 0 }} animate={{ width: `${progress}%` }} transition={{ duration: 1.2, delay: 0.3 }} className="h-full rounded-full bg-gradient-to-r from-saffron to-sun" />
-        </div>
-        <p className="relative mt-3 text-xs text-cream/50">Earn points when you redeem deals, book turfs, join games, RSVP to events and enter tournaments.</p>
-      </motion.div>
+      {/* points + tier as one stat strip */}
+      <section aria-labelledby="pts-title" className="mt-6">
+        <h2 id="pts-title" className="sr-only">
+          Nukkad Points
+        </h2>
+        {ptsErr ? (
+          <ErrorState message="Couldn't load your points." onRetry={retry} />
+        ) : !pts ? (
+          <div aria-hidden className="skeleton h-[7.5rem]" />
+        ) : (
+          <div className="panel">
+            <dl className="grid grid-cols-3 divide-x divide-line">
+              <div className="px-3 py-3 sm:px-5 sm:py-4">
+                <dt className="stat-label">Points</dt>
+                <dd className="stat-value">{pts.points.toLocaleString("en-IN")}</dd>
+              </div>
+              <div className="px-3 py-3 sm:px-5 sm:py-4">
+                <dt className="stat-label">Tier</dt>
+                <dd className="mt-1 flex items-center gap-1 text-base font-semibold leading-tight text-ink sm:gap-1.5 sm:text-lg">
+                  <span aria-hidden>{pts.tier.emoji}</span>
+                  <span className="min-w-0 break-words">{pts.tier.name}</span>
+                </dd>
+              </div>
+              <div className="px-3 py-3 sm:px-5 sm:py-4">
+                <dt className="stat-label">Next tier</dt>
+                <dd className="stat-value">{pts.tier.next ? (pts.tier.next - pts.points).toLocaleString("en-IN") : <span className="text-lg">Top tier</span>}</dd>
+              </div>
+            </dl>
+            <div className="border-t border-line px-3 py-3 sm:px-5">
+              <div
+                role="progressbar"
+                aria-label="Progress to the next tier"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(progress)}
+                className="h-1.5 overflow-hidden rounded-full bg-subtle"
+              >
+                <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${progress}%` }} />
+              </div>
+              <p className="hint mt-2">
+                {pts.tier.next ? `${(pts.tier.next - pts.points).toLocaleString("en-IN")} points to the next tier. ` : "You're on the top tier. "}
+                Earn points when you redeem deals, book turfs, join games, RSVP to events and enter tournaments.
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <Link href="/bookings" className="rounded-2xl bg-white p-4 font-semibold shadow-sm transition hover:-translate-y-0.5">🏏 My bookings</Link>
-        <Link href="/inbox" className="rounded-2xl bg-white p-4 font-semibold shadow-sm transition hover:-translate-y-0.5">🔔 Notifications</Link>
-      </div>
-
-      <div className="mt-8 inline-flex rounded-full bg-white p-1 shadow-sm ring-1 ring-ink/5">
-        {(["coupons", "points"] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className="relative rounded-full px-4 py-2 text-sm font-semibold capitalize">
-            {tab === t && <motion.span layoutId="me-tab" className="absolute inset-0 rounded-full bg-ink" />}
-            <span className={`relative ${tab === t ? "text-cream" : "text-ink/60"}`}>{t === "coupons" ? "My coupons" : "Points & leaderboard"}</span>
-          </button>
-        ))}
-      </div>
+      <Segmented
+        className="mt-8"
+        label="Coupons or points"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "coupons", label: "My coupons", count: claims ? active : undefined },
+          { value: "points", label: "Points & leaderboard" },
+        ]}
+      />
 
       {tab === "coupons" ? (
-        <div className="mt-5 space-y-3">
-          {claims?.length === 0 && (
-            <div className="rounded-3xl bg-white p-8 text-center">
-              <p className="text-4xl">🎟️</p>
-              <p className="mt-2 text-ink/60">No coupons yet.</p>
-              <Link href="/pulse" className="btn-primary mt-4 inline-block">Find deals</Link>
-            </div>
+        <section aria-label="My coupons" className="mt-4">
+          {claimsErr ? (
+            <ErrorState message="Couldn't load your coupons." onRetry={retry} />
+          ) : !claims ? (
+            <SkeletonList h="h-20" />
+          ) : claims.length === 0 ? (
+            <EmptyState
+              icon="ticket"
+              title="No coupons yet"
+              body="Claim a deal on City Pulse and its code shows up here."
+              action={
+                <Link href="/pulse" className="btn-primary">
+                  Find deals
+                </Link>
+              }
+            />
+          ) : (
+            <ul className="panel divide-y divide-line">
+              {claims.map((c) => {
+                const used = c.status === "redeemed";
+                return (
+                  <li key={c._id} className="flex flex-wrap items-center gap-x-3 gap-y-3 p-4 sm:flex-nowrap">
+                    <BizAvatar b={c.business} size={44} className={used ? "opacity-60" : ""} />
+                    <div className="min-w-0 flex-1 basis-[calc(100%-3.5rem)] sm:basis-auto">
+                      <p className="text-sm text-ink-3">{c.business.name}</p>
+                      <p className={`font-semibold leading-snug ${used ? "text-ink-2" : "text-ink"}`}>{c.deal.title}</p>
+                      <p className="text-xs text-ink-3">{used ? `Used ${c.redeemedAt ? whenIST(c.redeemedAt) : ""}` : `Valid till ${whenIST(c.deal.endsAt)}`}</p>
+                    </div>
+                    <div className="ml-14 flex shrink-0 items-center gap-2 sm:ml-0">
+                      <span className={`rounded-sm px-2 py-1 font-mono text-sm font-semibold tracking-wider ${used ? "bg-subtle text-ink-3 line-through" : "border border-line-strong text-ink"}`}>{c.code}</span>
+                      {used ? (
+                        <span className="badge">Used</span>
+                      ) : (
+                        <button type="button" onClick={() => show({ code: c.code, title: c.deal.title, business: c.business, endsAt: c.deal.endsAt })} className="btn-primary btn-sm">
+                          <Icon name="qr" size={15} /> View code
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-          {claims?.map((c, i) => {
-            const used = c.status === "redeemed";
-            return (
-              <motion.button
-                key={c._id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.05 }}
-                disabled={used}
-                onClick={() => show({ code: c.code, title: c.deal.title, business: c.business })}
-                className={`flex w-full items-center gap-4 rounded-3xl bg-white p-4 text-left shadow-[0_16px_40px_-28px_rgba(0,0,0,0.35)] transition ${used ? "opacity-50" : "hover:-translate-y-0.5"}`}
-              >
-                <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-3xl" style={{ background: `linear-gradient(135deg, ${c.business.theme.from}, ${c.business.theme.to})` }}>
-                  {c.business.emoji}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs text-ink/60">{c.business.name}</p>
-                  <p className="font-display text-lg font-bold leading-tight">{c.deal.title}</p>
-                  <p className="text-xs text-ink/60">{used ? `Used ${c.redeemedAt ? whenIST(c.redeemedAt) : ""}` : `Valid till ${whenIST(c.deal.endsAt)}`}</p>
-                </div>
-                <span className={`rounded-xl px-3 py-1.5 font-mono text-sm font-bold ${used ? "bg-ink/5 line-through" : "bg-ink text-cream"}`}>{c.code}</span>
-              </motion.button>
-            );
-          })}
-        </div>
+        </section>
       ) : (
-        <div className="mt-5 grid gap-5 md:grid-cols-2">
-          <div className="rounded-3xl bg-white p-5">
-            <h2 className="font-display text-xl font-bold">History</h2>
-            {pts?.history.length === 0 && <p className="mt-2 text-sm text-ink/60">No points yet. Redeem your first deal!</p>}
-            <div className="mt-2 divide-y divide-ink/5">
-              {pts?.history.map((h) => (
-                <div key={h._id} className="flex items-center justify-between py-2 text-sm">
-                  <span className="min-w-0 truncate">{h.reason}</span>
-                  <span className="shrink-0 font-semibold text-emerald-700">+{h.amount}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="rounded-3xl bg-white p-5">
-            <h2 className="font-display text-xl font-bold">🏆 City leaderboard</h2>
-            <div className="mt-2 space-y-1">
-              {leaders.map((l, i) => (
-                <motion.div key={l.name + i} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }} className="flex items-center gap-3 rounded-xl px-2 py-2 text-sm odd:bg-cream/60">
-                  <span className="w-6 text-center font-display font-bold">{i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
-                  <span className="flex-1 truncate">{l.name}</span>
-                  <span className="text-xs text-ink/60">{l.tier.emoji}</span>
-                  <span className="font-semibold">{l.points}</span>
-                </motion.div>
-              ))}
-            </div>
-          </div>
+        <div className="mt-4 grid gap-8 md:grid-cols-2">
+          <section aria-labelledby="hist-title">
+            <h2 id="hist-title" className="section-title mb-2">
+              History
+            </h2>
+            {ptsErr ? (
+              <ErrorState message="Couldn't load your points." onRetry={retry} />
+            ) : !pts ? (
+              <SkeletonList h="h-10" />
+            ) : pts.history.length === 0 ? (
+              <EmptyState icon="coins" title="No points yet" body="Redeem your first deal to start earning." />
+            ) : (
+              <ul className="border-t border-line">
+                {pts.history.map((h) => (
+                  <li key={h._id} className="row">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-ink">{h.reason}</p>
+                      <p className="text-xs text-ink-3">{whenIST(h.createdAt)}</p>
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums text-success">+{h.amount}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section aria-labelledby="lb-title">
+            <h2 id="lb-title" className="section-title mb-2">
+              City leaderboard
+            </h2>
+            {!leaders ? (
+              <SkeletonList h="h-10" n={5} />
+            ) : leaders.length === 0 ? (
+              <EmptyState icon="trophy" title="No one on the board yet" body="Earn points to be the first name here." />
+            ) : (
+              <ol className="border-t border-line">
+                {leaders.map((l, i) => (
+                  <li key={l.name + i} className="row">
+                    <span className={`grid size-7 shrink-0 place-items-center rounded-sm text-sm font-semibold tabular-nums ${i < 3 ? "bg-accent-soft text-accent-ink" : "text-ink-3"}`}>{i + 1}</span>
+                    <span className="min-w-0 flex-1 text-sm font-medium text-ink [overflow-wrap:anywhere]">{l.name}</span>
+                    <span className="hidden shrink-0 text-xs text-ink-3 xs:inline">
+                      <span aria-hidden>{l.tier.emoji}</span> {l.tier.name}
+                    </span>
+                    <span className="w-14 shrink-0 text-right text-sm font-semibold tabular-nums text-ink">{l.points.toLocaleString("en-IN")}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
         </div>
       )}
     </main>

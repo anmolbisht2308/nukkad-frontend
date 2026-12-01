@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type Feed } from "@/lib/api";
 import { DealCard, EventCard, NewCard, OpeningCard, TruckCard } from "./Cards";
 import { useCity } from "../City";
 import { useLang } from "../Lang";
+import { Icon, type IconName } from "../ui/Icon";
+import { EmptyState, ErrorState, PageHeader, Segmented, SectionHeader } from "../ui/Primitives";
 
 const tabs = [
   { id: "today", label: "today" },
@@ -16,26 +17,75 @@ const tabs = [
 ] as const;
 type When = (typeof tabs)[number]["id"];
 
-function Section({ title, sub, children, row = false }: { title: string; sub?: string; children: ReactNode; row?: boolean }) {
+/** Section labels come from the shared dictionary with an emoji in front; headings use line icons instead. */
+const plain = (s: string) => s.replace(/^[^\p{L}\p{N}]+/u, "");
+
+function Section({ id, icon, title, count, sub, className = "", children }: { id: string; icon: IconName; title: string; count: number; sub?: string; className?: string; children: ReactNode }) {
   return (
-    <section className="mt-12">
-      <div className="mb-4 flex items-end justify-between px-5 xl:px-0">
-        <div>
-          <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h2>
-          {sub && <p className="text-sm text-ink/60">{sub}</p>}
-        </div>
-      </div>
-      {row ? <div className="no-scrollbar flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 xl:scroll-px-0 xl:px-0">{children}</div> : <div className="grid gap-3 px-5 md:grid-cols-2 xl:px-0 [&>*]:min-w-0">{children}</div>}
+    <section aria-labelledby={id} className={`min-w-0 ${className}`}>
+      <SectionHeader
+        id={id}
+        title={
+          <span className="flex items-center gap-2">
+            <Icon name={icon} size={18} className="text-ink-3" />
+            {title}
+            <span className="text-sm font-medium tabular-nums text-ink-3">{count}</span>
+          </span>
+        }
+        description={sub}
+      />
+      {children}
     </section>
+  );
+}
+
+/** Horizontal scroller on phones (bleeds to the screen edges), a grid from tablet width up. */
+const tiles = "no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:scroll-px-6 sm:px-6 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 xl:grid-cols-3";
+const list = "divide-y divide-line border-y border-line";
+
+function RowsSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div>
+      <div className="skeleton mb-4 h-5 w-40" />
+      <div className={list}>
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex items-center gap-3 py-3">
+            <div className="skeleton size-11 shrink-0" />
+            <div className="flex-1 space-y-2">
+              <div className="skeleton h-4 w-3/5" />
+              <div className="skeleton h-3 w-2/5" />
+            </div>
+            <div className="skeleton h-10 w-20 shrink-0" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
 function Skeleton() {
   return (
-    <div className="mt-12 space-y-4 px-5 xl:px-0">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="h-28 skeleton rounded-3xl" />
-      ))}
+    <div aria-busy="true" aria-label="Loading" className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="space-y-10">
+        <div>
+          <div className="skeleton mb-4 h-5 w-48" />
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className={`h-[74px] rounded-lg border border-line bg-surface p-3 ${i > 0 ? "hidden md:block" : ""}`}>
+                <div className="flex gap-3">
+                  <div className="skeleton size-12 shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="skeleton h-4 w-3/4" />
+                    <div className="skeleton h-3 w-1/2" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <RowsSkeleton />
+      </div>
+      <RowsSkeleton rows={4} />
     </div>
   );
 }
@@ -46,94 +96,130 @@ export default function Pulse() {
   const { t, lang } = useLang();
   const [data, setData] = useState<{ key: string; feed: Feed } | null>(null);
   const [err, setErr] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const key = `${city.slug}:${when}`;
   const feed = data?.key === key ? data.feed : null;
 
   useEffect(() => {
     let alive = true;
     api<Feed>(`/api/feed?when=${when}&city=${city.slug}`)
-      .then((f) => alive && setData({ key: `${city.slug}:${when}`, feed: f }))
+      .then((f) => {
+        if (!alive) return;
+        setErr(false);
+        setData({ key: `${city.slug}:${when}`, feed: f });
+      })
       .catch(() => alive && setErr(true));
     return () => {
       alive = false;
     };
-  }, [when, city.slug]);
+  }, [when, city.slug, attempt]);
 
-  const empty = feed && !feed.liveTrucks.length && !feed.events.length && !feed.deals.length;
+  const label = t(tabs.find((x) => x.id === when)!.label);
+  const title = `${t("whatsOn")} ${lang === "en" ? label.toLowerCase() : label}`;
+
+  const counts = feed && { trucks: feed.liveTrucks.length, events: feed.events.length, deals: feed.deals.length, soon: feed.comingSoon.length, fresh: feed.newOpenings.length };
+  const empty = counts && Object.values(counts).every((n) => n === 0);
+  const hasMain = !!counts && counts.trucks + counts.events + counts.fresh > 0;
+  const hasSide = !!counts && counts.deals + counts.soon > 0;
+  const twoCol = hasMain && hasSide;
 
   return (
-    <main className="mx-auto max-w-6xl pb-24 pt-28">
-      <div className="px-5 xl:px-0">
-        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2 text-sm font-medium text-ink/60">
-          <span className="live-dot" /> {city.name} pulse
-        </motion.p>
-        <motion.h1 className="hero-in mt-2 font-display text-5xl font-extrabold tracking-tight sm:text-7xl">
-          {t("whatsOn")} {lang === "en" ? t(tabs.find((x) => x.id === when)!.label).toLowerCase() : t(tabs.find((x) => x.id === when)!.label)}
-        </motion.h1>
-        <div className="no-scrollbar mt-6 inline-flex max-w-full overflow-x-auto rounded-full bg-white p-1 shadow-sm ring-1 ring-ink/5">
-          {tabs.map((tab) => (
-            <button key={tab.id} onClick={() => setWhen(tab.id)} className="relative shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold xs:px-4">
-              {when === tab.id && <motion.span layoutId="when" className="absolute inset-0 rounded-full bg-ink" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
-              <span className={`relative ${when === tab.id ? "text-cream" : "text-ink/60"}`}>{t(tab.label)}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+    <main className="page">
+      <PageHeader
+        eyebrow={
+          <span className="flex items-center gap-2">
+            <span className="live-dot" /> {city.name} pulse
+          </span>
+        }
+        title={title}
+        actions={<Segmented label="When" options={tabs.map((x) => ({ value: x.id, label: t(x.label) }))} value={when} onChange={setWhen} />}
+      />
 
-      {err && <p className="mt-10 px-5 text-chili-deep">Couldn&apos;t reach the server. Is the API running?</p>}
-      <AnimatePresence mode="wait">
-        {!feed ? (
-          <motion.div key="s" exit={{ opacity: 0 }}>
-            {!err && <Skeleton />}
-          </motion.div>
+      {err && !feed ? (
+        <div className="mt-8">
+          <ErrorState
+            message="Couldn't load what's on. Check your connection."
+            onRetry={() => {
+              setErr(false);
+              setAttempt((n) => n + 1);
+            }}
+          />
+        </div>
+      ) : !feed || !counts ? (
+        <Skeleton />
+      ) : empty ? (
+        city.status === "coming_soon" ? (
+          <EmptyState
+            className="mt-8"
+            icon="store"
+            title={`${city.name} is coming soon`}
+            body="We're signing up food trucks, cafés and venues here. Join the list to know when we launch."
+            action={<Link href="/#business" className="btn-primary">Join the list</Link>}
+          />
         ) : (
-          <motion.div key={when} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-            {feed.liveTrucks.length > 0 && (
-              <Section title={t("liveNow")} sub={t("liveSub")} row>
-                {feed.liveTrucks.map((b, i) => (
-                  <TruckCard key={b._id} b={b} i={i} />
-                ))}
+          <EmptyState
+            className="mt-8"
+            icon="pulse"
+            title={`Quiet ${lang === "en" ? label.toLowerCase() : label} so far`}
+            body="Nothing live, no deals or events yet. Check back later or look at the whole week."
+            action={when !== "week" ? <button type="button" onClick={() => setWhen("week")} className="btn-secondary">See this week</button> : undefined}
+          />
+        )
+      ) : (
+        /* Phones: one column ordered trucks → deals → events → opening soon → new.
+           Desktop: main feed on the left, deals and openings in a side column. */
+        <div className={`mt-8 grid grid-cols-1 gap-10 ${twoCol ? "lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-10 xl:grid-cols-[minmax(0,1fr)_24rem]" : ""}`}>
+          <div className="contents lg:block lg:space-y-10">
+            {counts.trucks > 0 && (
+              <Section id="sec-live" icon="truck" title={plain(t("liveNow"))} count={counts.trucks} sub={t("liveSub")} className="order-1">
+                <div className={tiles}>
+                  {feed.liveTrucks.map((b) => (
+                    <TruckCard key={b._id} b={b} />
+                  ))}
+                </div>
               </Section>
             )}
-            {feed.events.length > 0 && (
-              <Section title={t("happening")} sub={t("happeningSub")}>
-                {feed.events.map((e, i) => (
-                  <EventCard key={e._id} e={e} i={i} />
-                ))}
+            {counts.events > 0 && (
+              <Section id="sec-events" icon="calendar" title={plain(t("happening"))} count={counts.events} sub={t("happeningSub")} className="order-3">
+                <ul className={list}>
+                  {feed.events.map((e) => (
+                    <EventCard key={e._id} e={e} />
+                  ))}
+                </ul>
               </Section>
             )}
-            {feed.comingSoon.length > 0 && (
-              <Section title={t("openingSoon")} sub={t("openingSub")} row>
-                {feed.comingSoon.map((b, i) => (
-                  <OpeningCard key={b._id} b={b} i={i} />
-                ))}
+            {counts.fresh > 0 && (
+              <Section id="sec-new" icon="sparkle" title={plain(t("justOpened"))} count={counts.fresh} sub={t("justOpenedSub")} className="order-5">
+                <div className={tiles}>
+                  {feed.newOpenings.map((b) => (
+                    <NewCard key={b._id} b={b} />
+                  ))}
+                </div>
               </Section>
             )}
-            {feed.deals.length > 0 && (
-              <Section title={t("hotDeals")} sub={t("dealsSub")}>
-                {feed.deals.map((d, i) => (
-                  <DealCard key={d._id} d={d} i={i} />
-                ))}
+          </div>
+          <div className="contents lg:block lg:space-y-10">
+            {counts.deals > 0 && (
+              <Section id="sec-deals" icon="ticket" title={plain(t("hotDeals"))} count={counts.deals} sub={t("dealsSub")} className="order-2">
+                <ul className={list}>
+                  {feed.deals.map((d) => (
+                    <DealCard key={d._id} d={d} />
+                  ))}
+                </ul>
               </Section>
             )}
-            {feed.newOpenings.length > 0 && (
-              <Section title={t("justOpened")} sub={t("justOpenedSub")} row>
-                {feed.newOpenings.map((b, i) => (
-                  <NewCard key={b._id} b={b} i={i} />
-                ))}
+            {counts.soon > 0 && (
+              <Section id="sec-soon" icon="clock" title={plain(t("openingSoon"))} count={counts.soon} sub={t("openingSub")} className="order-4">
+                <ul className={list}>
+                  {feed.comingSoon.map((b) => (
+                    <OpeningCard key={b._id} b={b} />
+                  ))}
+                </ul>
               </Section>
             )}
-            {empty && city.status === "coming_soon" && (
-              <div className="mx-5 mt-12 rounded-3xl bg-ink p-8 text-cream sm:mx-0">
-                <p className="font-display text-3xl font-bold">{city.name} is coming soon 🚀</p>
-                <p className="mt-2 text-cream/70">We&apos;re signing up food trucks, cafés and venues here. Join the list to know when we launch.</p>
-                <Link href="/#business" className="btn-primary mt-5 inline-block bg-cream text-ink">Join the list</Link>
-              </div>
-            )}
-            {empty && city.status !== "coming_soon" && <p className="mt-12 px-5 text-ink/60">Quiet {when} so far. Check back later or switch the tab above.</p>}
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

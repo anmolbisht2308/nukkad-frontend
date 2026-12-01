@@ -1,53 +1,99 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* Plus Jakarta Sans for text, Bricolage Grotesque for headlines, Mukta picks up Devanagari (Hindi) glyphs */
+  /* Plus Jakarta Sans for text, Bricolage Grotesque for page titles only, Mukta picks up Devanagari (Hindi) glyphs */
   --font-sans: var(--nf-body), var(--nf-deva), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--nf-display), var(--nf-deva), ui-sans-serif, system-ui, sans-serif;
 
-  --color-ink: #0b0b0f;
-  --color-cream: #fff7ec;
-  --color-saffron: #ff7a1a;
+  /* ── Nukkad design tokens ──────────────────────────────────────────────
+     Warm neutrals + one brand accent (saffron). Near-black ("ink") carries primary actions;
+     saffron marks the brand, the current place in navigation, links and focus.
+     Contrast on white: ink 17:1 · ink-2 7.4:1 · ink-3 4.7:1 · accent-ink 5.3:1 */
+  --color-ink: #17140f; /* primary text, primary buttons */
+  --color-ink-2: #514b42; /* secondary text */
+  --color-ink-3: #6f685d; /* tertiary text, captions, placeholders */
+  --color-cream: #faf8f5; /* page background (also text on dark surfaces) */
+  --color-surface: #ffffff; /* panels, inputs, sheets */
+  --color-subtle: #f3f0ea; /* sunken areas, hover, segmented-control track */
+  --color-line: #e7e2d9; /* borders and dividers */
+  --color-line-strong: #d3cbbe; /* input borders, emphasized dividers */
+
+  --color-saffron: #ff7a1a; /* brand fills: logo, indicators, live accents */
+  --color-accent: #ff7a1a;
+  --color-accent-ink: #b8460c; /* accent as text/links on light backgrounds */
+  --color-accent-soft: #fff1e6; /* accent tint backgrounds */
+  --color-saffron-deep: #b8460c;
+
+  --color-success: #13795b;
+  --color-success-soft: #e8f6ef;
+  --color-live: #12b76a; /* "live now" dots */
+  --color-warning: #a15c07;
+  --color-warning-soft: #fdf3e1;
+  --color-danger: #c4123f;
+  --color-danger-soft: #fdecef;
+  --color-chili-deep: #c4123f;
+  --color-info: #1d5fbf;
+  --color-info-soft: #eaf1fc;
+
+  /* legacy palette names, kept so older markup still resolves; prefer the semantic names above */
   --color-chili: #ff2e63;
   --color-mint: #2ee6a6;
   --color-sky: #4cc9f0;
   --color-sun: #ffd23f;
-  /* darker shades for text and small labels on light backgrounds (WCAG AA 4.5:1) */
-  --color-saffron-deep: #b34700;
-  --color-chili-deep: #c8103f;
 
   /* extra breakpoints: xs = most phones (360px+), 3xl = big desktop monitors */
   --breakpoint-xs: 22.5rem;
   --breakpoint-3xl: 120rem;
 
-  /* Fluid type scale: every size glides between a 320px phone and a 1440px desktop,
-     so text is never cramped on a Fold cover screen nor tiny on a wide monitor. */
-  --text-xs: clamp(0.72rem, 0.7rem + 0.1vw, 0.78rem);
-  --text-sm: clamp(0.82rem, 0.79rem + 0.15vw, 0.9rem);
-  --text-base: clamp(0.94rem, 0.9rem + 0.2vw, 1.0625rem);
-  --text-lg: clamp(1.04rem, 0.98rem + 0.3vw, 1.2rem);
-  --text-xl: clamp(1.14rem, 1.05rem + 0.45vw, 1.35rem);
-  --text-2xl: clamp(1.32rem, 1.18rem + 0.7vw, 1.6rem);
-  --text-3xl: clamp(1.6rem, 1.38rem + 1.1vw, 2rem);
-  --text-4xl: clamp(1.9rem, 1.6rem + 1.6vw, 2.5rem);
-  --text-5xl: clamp(2.2rem, 1.75rem + 2.4vw, 3.25rem);
-  --text-6xl: clamp(2.5rem, 1.9rem + 3.2vw, 4rem);
-  --text-7xl: clamp(2.9rem, 2.1rem + 4.2vw, 5rem);
-  --text-8xl: clamp(3.3rem, 2.3rem + 5.4vw, 6.25rem);
+  /* Type scale (px at 16px root): 12 · 13 · 14 · 15 · 17 · 20 · 24 · 28/32 · 36/40.
+     Body copy is 15px on phones and desktops alike; titles step up a little on wide screens. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.6rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: clamp(1.625rem, 1.45rem + 0.6vw, 2rem);
+  --text-3xl--line-height: 1.15;
+  --text-4xl: clamp(1.875rem, 1.6rem + 1vw, 2.5rem);
+  --text-4xl--line-height: 1.1;
+  --text-5xl: clamp(2.25rem, 1.8rem + 1.8vw, 3.25rem);
+  --text-5xl--line-height: 1.05;
+  --text-6xl: clamp(2.5rem, 1.9rem + 2.6vw, 4rem);
+  --text-6xl--line-height: 1;
+  --text-7xl: clamp(2.75rem, 2rem + 3.4vw, 4.75rem);
+  --text-7xl--line-height: 1;
+  --text-8xl: clamp(3rem, 2.1rem + 4.2vw, 5.5rem);
+  --text-8xl--line-height: 1;
 
-  --shadow-card: 0 1px 0 rgba(11, 11, 15, 0.04), 0 18px 44px -28px rgba(11, 11, 15, 0.38);
-  --shadow-lift: 0 2px 0 rgba(11, 11, 15, 0.04), 0 28px 60px -30px rgba(11, 11, 15, 0.5);
+  /* Radius scale: 6 badges · 8 controls · 12 panels · 16 sheets & dialogs */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  /* Shadows only on things that float above the page */
+  --shadow-xs: 0 1px 2px rgba(23, 20, 15, 0.06);
+  --shadow-pop: 0 1px 2px rgba(23, 20, 15, 0.06), 0 12px 32px -8px rgba(23, 20, 15, 0.18);
+  --shadow-card: 0 1px 2px rgba(23, 20, 15, 0.05);
+  --shadow-lift: 0 1px 2px rgba(23, 20, 15, 0.06), 0 8px 24px -10px rgba(23, 20, 15, 0.2);
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ───────── base ───────── */
 html {
-  background: #fff7ec;
-  color: #0b0b0f;
+  background: var(--color-cream);
+  color: var(--color-ink);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
-  scroll-padding-top: 6rem;
+  scroll-padding-top: 5rem;
 }
 /* Fold cover screens & other very narrow phones: shrink the whole rem scale a touch */
 @media (max-width: 340px) {
@@ -55,23 +101,18 @@ html {
     font-size: 93.75%;
   }
 }
-@media (max-width: 300px) {
-  html {
-    font-size: 87.5%;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
   }
 }
-/* decorative blobs never cause sideways scrolling on phones (clip keeps sticky elements working) */
 html,
 body {
   overflow-x: clip;
 }
-/* grid items default to min-width:auto, so one long truncated line can push a card past a phone screen */
-.grid > * {
+/* grid and flex children may shrink below their content, so one long line never pushes a phone layout sideways */
+.grid > *,
+.flex > * {
   min-width: 0;
 }
 body {
@@ -79,46 +120,35 @@ body {
   /* @theme inline does not emit --font-sans as a variable, so reference the font vars directly */
   font-family: var(--nf-body), var(--nf-deva), ui-sans-serif, system-ui, sans-serif;
   font-feature-settings: "cv11", "ss01";
-  line-height: 1.55;
+  font-size: var(--text-base);
+  line-height: 1.5;
   min-height: 100dvh;
-}
-/* warm paper feel: two soft glows + very fine grain behind everything */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(60rem 40rem at 110% -10%, rgba(255, 122, 26, 0.09), transparent 60%),
-    radial-gradient(50rem 36rem at -20% 110%, rgba(46, 230, 166, 0.07), transparent 60%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background: var(--color-cream);
 }
 h1,
 h2,
 h3,
 h4 {
   text-wrap: balance;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
 }
 p,
 li {
   text-wrap: pretty;
 }
 ::selection {
-  background: #ff7a1a;
-  color: #fff;
+  background: #ffd8b8;
+  color: var(--color-ink);
 }
 :focus-visible {
-  outline: 2.5px solid #ff7a1a;
-  outline-offset: 3px;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
-/* Text fields show focus with their own orange border, never an extra ring on top of it */
+/* Text fields show focus on their own border, never an extra ring on top of it */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   outline: none;
-  border-color: var(--color-saffron);
 }
 button,
 [role="button"],
@@ -133,60 +163,184 @@ select,
 textarea {
   font-size: max(16px, 1em); /* stops iOS zooming into fields */
 }
+button:not(:disabled),
+[role="button"],
+summary {
+  cursor: pointer;
+}
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(11, 11, 15, 0.25) transparent;
+  scrollbar-color: rgba(23, 20, 15, 0.22) transparent;
 }
 
 @layer components {
+  /* ── Layout ── */
+  /* Standard page frame: clears the fixed top bar (and the phone tab bar at the bottom) */
+  .page {
+    @apply mx-auto w-full max-w-6xl px-4 pb-16 pt-[calc(3.5rem+env(safe-area-inset-top)+1.25rem)] sm:px-6 md:pt-[calc(3.5rem+2rem)] lg:px-8;
+  }
+  .page-narrow {
+    @apply mx-auto w-full max-w-2xl px-4 pb-16 pt-[calc(3.5rem+env(safe-area-inset-top)+1.25rem)] sm:px-6 md:pt-[calc(3.5rem+2rem)];
+  }
+
+  /* ── Type ── */
+  .page-title {
+    @apply font-display text-3xl font-bold tracking-tight text-ink;
+  }
+  .page-desc {
+    @apply mt-1.5 max-w-2xl text-base text-ink-2;
+  }
+  .eyebrow {
+    @apply text-sm font-medium text-ink-3;
+  }
+  .section-title {
+    @apply text-lg font-semibold tracking-tight text-ink;
+  }
+  .section-desc {
+    @apply text-sm text-ink-3;
+  }
+  .section-eyebrow {
+    @apply text-xs font-semibold uppercase tracking-wider text-ink-3;
+  }
+  .link {
+    @apply font-medium text-accent-ink underline-offset-4 hover:underline;
+  }
+
+  .btn {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs font-medium bg-subtle text-ink-2;
+  }
+  /* ── Buttons ──  primary (ink) · secondary (outlined) · ghost · accent (brand, use once per screen) · danger */
   .btn-primary {
-    @apply relative inline-flex min-h-11 items-center justify-center gap-2 overflow-hidden rounded-2xl bg-ink px-5 py-3 font-semibold text-cream shadow-[0_10px_30px_-14px_rgba(11,11,15,0.7)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-14px_rgba(11,11,15,0.75)] active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 bg-ink text-white hover:bg-[#2c2820] active:bg-black;
   }
-  .btn-primary::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.25) 50%, transparent 70%);
-    transform: translateX(-100%);
-    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .btn-primary:hover::after {
-    transform: translateX(100%);
-  }
-  .btn-accent {
-    @apply relative inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-saffron to-chili px-5 py-3 font-semibold text-white shadow-[0_12px_34px_-12px_#ff7a1a] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-12px_#ff7a1a] active:scale-[0.98];
+  .btn-secondary {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 border border-line-strong bg-surface text-ink hover:bg-subtle;
   }
   .btn-ghost {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-ink/5 px-5 py-3 font-semibold transition hover:bg-ink/10 active:scale-[0.98];
+    @apply inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 text-ink hover:bg-subtle;
+  }
+  .btn-accent {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 bg-accent text-ink hover:bg-[#f26d0d];
+  }
+  .btn-danger {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 border border-line-strong bg-surface text-danger hover:bg-danger-soft;
+  }
+  .btn-sm {
+    @apply min-h-8 rounded-md px-3 text-[13px];
+  }
+  .btn-lg {
+    @apply min-h-12 px-5 text-base;
+  }
+  .btn-icon {
+    @apply inline-grid size-9 place-items-center rounded-md text-ink-2 transition-colors hover:bg-subtle hover:text-ink;
+  }
+
+  /* ── Surfaces ── */
+  .panel {
+    @apply rounded-lg border border-line bg-surface;
   }
   .card {
-    @apply rounded-3xl bg-white shadow-card ring-1 ring-ink/[0.04];
+    @apply rounded-lg border border-line bg-surface;
   }
+  .divider {
+    @apply border-t border-line;
+  }
+
+  /* ── Forms ── */
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-ink;
+  }
+  .hint {
+    @apply mt-1 text-xs text-ink-3;
+  }
+  .input {
+    @apply block min-h-11 w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-ink outline-none transition-[border-color,box-shadow] placeholder:text-ink-3 hover:border-[#bfb5a6] focus:border-ink focus:shadow-[0_0_0_3px_rgba(255,122,26,0.22)] disabled:bg-subtle disabled:text-ink-3;
+  }
+  .field-error {
+    @apply mt-1.5 text-sm font-medium text-danger;
+  }
+
+  /* ── Badges & chips ── */
+  .badge-success {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs font-medium bg-success-soft text-success;
+  }
+  .badge-warning {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs font-medium bg-warning-soft text-warning;
+  }
+  .badge-danger {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs font-medium bg-danger-soft text-danger;
+  }
+  .badge-accent {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs font-medium bg-accent-soft text-accent-ink;
+  }
+  .badge-info {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs font-medium bg-info-soft text-info;
+  }
+  .badge-dark {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs font-medium bg-ink text-white;
+  }
+  /* filter / tag chip */
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full bg-ink/5 px-2.5 py-1 text-xs font-medium;
+    @apply inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white aria-selected:border-ink aria-selected:bg-ink aria-selected:text-white;
   }
+
+  /* ── Segmented control (in-page tabs: Today / Tonight / …) ── */
+  .segmented {
+    @apply inline-flex max-w-full gap-0.5 overflow-x-auto rounded-md bg-subtle p-0.5;
+    scrollbar-width: none;
+  }
+  .segmented > * {
+    @apply inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] px-3 text-sm font-medium text-ink-2 transition-colors hover:text-ink aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-xs aria-selected:bg-surface aria-selected:text-ink aria-selected:shadow-xs aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-xs;
+  }
+
+  /* ── Lists & tables ── */
+  .row {
+    @apply flex items-center gap-3 border-b border-line py-3 last:border-b-0;
+  }
+  .data-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .data-table th {
+    @apply border-b border-line px-3 py-2 text-left text-xs font-medium text-ink-3;
+  }
+  .data-table td {
+    @apply border-b border-line px-3 py-2.5 tabular-nums;
+  }
+  .data-table tr:last-child td {
+    @apply border-b-0;
+  }
+
+  /* ── Stats ── */
+  .stat-value {
+    @apply text-2xl font-semibold tabular-nums tracking-tight text-ink;
+  }
+  .stat-label {
+    @apply text-sm text-ink-3;
+  }
+
   .no-scrollbar {
     scrollbar-width: none;
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
-  /* shimmering placeholder for loading content */
+  /* loading placeholder */
   .skeleton {
     position: relative;
     overflow: hidden;
-    background: rgba(11, 11, 15, 0.05);
+    border-radius: var(--radius-md);
+    background: var(--color-subtle);
   }
   .skeleton::after {
     content: "";
     position: absolute;
     inset: 0;
     transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
     animation: shimmer 1.4s infinite;
-  }
-  .section-eyebrow {
-    @apply text-xs font-bold uppercase tracking-[0.18em] text-saffron;
   }
 }
 
@@ -318,8 +472,9 @@ textarea {
   display: inline-block;
   width: 8px;
   height: 8px;
+  flex-shrink: 0;
   border-radius: 9999px;
-  background: #2ee6a6;
+  background: var(--color-live);
 }
 .live-dot::after {
   content: "";
@@ -332,7 +487,7 @@ textarea {
 @keyframes ping {
   75%,
   100% {
-    transform: scale(2.6);
+    transform: scale(2.2);
     opacity: 0;
   }
 }

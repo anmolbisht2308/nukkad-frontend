@@ -1,10 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, getToken, setToken, type User } from "@/lib/api";
 import { toast } from "@/components/ui/Toast";
-import { ModalEffects } from "@/components/ui/overlay";
+import { ModalEffects, useFocusTrap } from "@/components/ui/overlay";
+import { Icon } from "@/components/ui/Icon";
 
 type Ctx = {
   user: User | null;
@@ -81,6 +82,8 @@ function LoginSheet({ open, onClose, onDone }: { open: boolean; onClose: () => v
   return <AnimatePresence>{open && <LoginForm onClose={onClose} onDone={onDone} />}</AnimatePresence>;
 }
 
+const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 639.98px)").matches;
+
 /** Mounted fresh each time the sheet opens, so its state starts clean. */
 function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User) => void }) {
   const [step, setStep] = useState<"phone" | "code" | "pin">("phone");
@@ -91,6 +94,9 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
   const [devCode, setDevCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [sheet] = useState(isPhone);
+  const trap = useFocusTrap<HTMLDivElement>();
+  const id = useId();
 
   const send = async () => {
     setBusy(true);
@@ -128,86 +134,165 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
     }
   };
 
-  return (
-        <>
-          <ModalEffects onClose={onClose} />
-          <motion.div className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Log in"
-            className="fixed inset-x-0 bottom-0 z-[81] mx-auto w-full max-w-md rounded-t-3xl bg-cream p-6 pb-10 text-ink shadow-2xl sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", stiffness: 300, damping: 32 }}
-          >
-            <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-ink/15 sm:hidden" />
-            <h2 className="font-display text-3xl font-bold">{step === "phone" ? "Log in with your number" : step === "code" ? "Enter the code" : "Enter your PIN"}</h2>
-            <p className="mt-1 text-sm text-ink/60">
-              {step === "phone" ? "We'll send a 6-digit code. No passwords." : step === "code" ? `Sent to +91 ${phone.replace(/\D/g, "").slice(-10)}` : "This is a business account, so it has a PIN as well."}
-            </p>
+  const shownPhone = phone.replace(/\D/g, "").slice(-10);
+  const title = step === "phone" ? "Log in with your number" : step === "code" ? "Enter the code" : "Enter your PIN";
+  const helper =
+    step === "phone" ? "We'll send a 6-digit code by SMS. No passwords." : step === "code" ? `Sent to +91 ${shownPhone.replace(/^(\d{5})(\d)/, "$1 $2")}` : "This is a business account, so it has a PIN as well.";
+  const errId = `${id}-err`;
+  const error = err && (
+    <p id={errId} role="alert" className="field-error flex items-start gap-1.5">
+      <Icon name="alert" size={15} className="mt-0.5" />
+      {err}
+    </p>
+  );
+  const invalid = (on: boolean) => (on && err ? { "aria-invalid": true, "aria-describedby": errId } : {});
+  const back = () => {
+    setStep("phone");
+    setCode("");
+    setPin("");
+    setErr(null);
+  };
 
-            <AnimatePresence mode="wait" initial={false}>
-              {step === "phone" ? (
-                <motion.form
-                  key="p"
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  className="mt-6 space-y-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    send();
-                  }}
-                >
-                  <label className="flex items-center gap-2 rounded-2xl border-2 border-ink/10 bg-white px-4 py-3 focus-within:border-saffron">
-                    <span className="font-semibold text-ink/60">+91</span>
-                    <input autoFocus inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full bg-transparent text-lg outline-none" />
+  return (
+    <>
+      <ModalEffects onClose={onClose} />
+      <motion.div aria-hidden className="fixed inset-0 z-[80] bg-ink/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} onClick={onClose} />
+      <div className="pointer-events-none fixed inset-0 z-[81] flex items-end justify-center sm:items-center sm:p-6">
+        <motion.div
+          ref={trap}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Log in"
+          aria-describedby={`${id}-helper`}
+          tabIndex={-1}
+          className="pointer-events-auto max-h-[92dvh] w-full overflow-y-auto rounded-t-xl bg-surface px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2 text-ink shadow-pop outline-none sm:max-w-md sm:rounded-xl sm:p-6"
+          initial={sheet ? { y: "100%" } : { opacity: 0, y: 12, scale: 0.98 }}
+          animate={sheet ? { y: 0 } : { opacity: 1, y: 0, scale: 1 }}
+          exit={sheet ? { y: "100%" } : { opacity: 0, y: 8, scale: 0.98 }}
+          transition={sheet ? { type: "spring", stiffness: 380, damping: 38 } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-line-strong sm:hidden" />
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+              <p id={`${id}-helper`} className="mt-1 text-sm text-ink-2">
+                {helper}
+              </p>
+            </div>
+            <button type="button" onClick={onClose} aria-label="Close" className="btn-icon -mr-2 -mt-1 size-10">
+              <Icon name="x" size={20} />
+            </button>
+          </div>
+
+          <AnimatePresence mode="wait" initial={false}>
+            {step === "phone" ? (
+              <motion.form
+                key="p"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.12 }}
+                className="mt-5 space-y-4"
+                noValidate
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  send();
+                }}
+              >
+                <div>
+                  <label htmlFor={`${id}-phone`} className="label">
+                    Mobile number
                   </label>
-                  <input placeholder="Your name (optional)" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-2xl border-2 border-ink/10 bg-white px-4 py-3 outline-none focus:border-saffron" />
-                  <button disabled={busy} className="btn-primary w-full">{busy ? "Sending…" : "Send code"}</button>
-                </motion.form>
-              ) : step === "pin" ? (
-                <motion.form
-                  key="pin"
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 20 }}
-                  className="mt-6 space-y-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    verify();
-                  }}
-                >
+                  <div
+                    className={`flex min-h-12 items-center gap-2.5 rounded-md border bg-surface px-3 transition-[border-color,box-shadow] focus-within:border-ink focus-within:shadow-[0_0_0_3px_rgba(255,122,26,0.22)] ${err ? "border-danger" : "border-line-strong hover:border-[#bfb5a6]"}`}
+                  >
+                    <span className="border-r border-line pr-2.5 font-medium tabular-nums text-ink-2">+91</span>
+                    <input
+                      id={`${id}-phone`}
+                      autoFocus
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      placeholder="98765 43210"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="min-w-0 flex-1 bg-transparent py-2 text-lg tabular-nums tracking-wide outline-none placeholder:text-ink-3"
+                      {...invalid(true)}
+                    />
+                  </div>
+                  {error}
+                </div>
+                <div>
+                  <label htmlFor={`${id}-name`} className="label">
+                    Your name <span className="font-normal text-ink-3">(optional)</span>
+                  </label>
+                  <input id={`${id}-name`} autoComplete="name" placeholder="Your name (optional)" value={name} onChange={(e) => setName(e.target.value)} className="input" />
+                </div>
+                <button disabled={busy} className="btn-primary btn-lg w-full">
+                  {busy ? "Sending…" : "Send code"}
+                </button>
+              </motion.form>
+            ) : step === "pin" ? (
+              <motion.form
+                key="pin"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.12 }}
+                className="mt-5 space-y-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  verify();
+                }}
+              >
+                <div>
+                  <label htmlFor={`${id}-pin`} className="label">
+                    PIN
+                  </label>
                   <input
+                    id={`${id}-pin`}
                     autoFocus
                     type="password"
                     inputMode="numeric"
                     autoComplete="current-password"
-                    aria-label="PIN"
                     maxLength={6}
                     placeholder="••••"
                     value={pin}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-                    className="w-full rounded-2xl border-2 border-ink/10 bg-white px-4 py-3 text-center text-3xl tracking-[0.5em] outline-none focus:border-saffron"
+                    className={`input min-h-14 text-center font-mono text-2xl tracking-[0.5em] indent-[0.5em] ${err ? "border-danger" : ""}`}
+                    {...invalid(true)}
                   />
-                  <button disabled={busy || pin.length < 4} className="btn-primary w-full">{busy ? "Checking…" : "Log in"}</button>
-                  <p className="text-center text-xs text-ink/60">Forgot your PIN? Message Nukkad support from your business number.</p>
-                </motion.form>
-              ) : (
-                <motion.form
-                  key="c"
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 20 }}
-                  className="mt-6 space-y-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    verify();
-                  }}
-                >
+                  {error}
+                  {!err && <p className="hint">4 to 6 digits. Forgot your PIN? Message Nukkad support from your business number.</p>}
+                </div>
+                <button disabled={busy || pin.length < 4} className="btn-primary btn-lg w-full">
+                  {busy ? "Checking…" : "Log in"}
+                </button>
+                <p className="text-center">
+                  <button type="button" onClick={back} className="link text-sm">
+                    Use a different number
+                  </button>
+                </p>
+              </motion.form>
+            ) : (
+              <motion.form
+                key="c"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.12 }}
+                className="mt-5 space-y-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  verify();
+                }}
+              >
+                <div>
+                  <label htmlFor={`${id}-code`} className="label">
+                    6-digit code
+                  </label>
                   <input
+                    id={`${id}-code`}
                     autoFocus
                     inputMode="numeric"
                     autoComplete="one-time-code"
@@ -215,20 +300,35 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
                     placeholder="••••••"
                     value={code}
                     onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                    className="w-full rounded-2xl border-2 border-ink/10 bg-white px-4 py-3 text-center text-3xl tracking-[0.5em] outline-none focus:border-saffron"
+                    className={`input min-h-14 text-center font-mono text-2xl tracking-[0.5em] indent-[0.5em] ${err ? "border-danger" : ""}`}
+                    {...invalid(true)}
                   />
-                  {devCode && (
-                    <p className="rounded-xl bg-saffron/10 px-3 py-2 text-xs text-ink/70">
-                      Dev mode: no SMS is sent. Your code is <button type="button" onClick={() => setCode(devCode)} className="font-mono font-bold underline">{devCode}</button>
+                  {error}
+                </div>
+                {devCode && (
+                  <div className="flex items-start gap-2 rounded-md bg-info-soft px-3 py-2.5 text-sm text-info">
+                    <Icon name="info" size={16} className="mt-0.5" />
+                    <p>
+                      Dev mode: no SMS is sent. Your code is{" "}
+                      <button type="button" onClick={() => setCode(devCode)} className="rounded-sm font-mono font-semibold underline underline-offset-2">
+                        {devCode}
+                      </button>
                     </p>
-                  )}
-                  <button disabled={busy || code.length !== 6} className="btn-primary w-full">{busy ? "Checking…" : "Verify & continue"}</button>
-                  <button type="button" onClick={() => { setStep("phone"); setErr(null); }} className="w-full text-sm text-ink/60 underline">Change number</button>
-                </motion.form>
-              )}
-            </AnimatePresence>
-            {err && <p className="mt-3 text-sm font-medium text-chili-deep">{err}</p>}
-          </motion.div>
-        </>
+                  </div>
+                )}
+                <button disabled={busy || code.length !== 6} className="btn-primary btn-lg w-full">
+                  {busy ? "Checking…" : "Verify & continue"}
+                </button>
+                <p className="text-center">
+                  <button type="button" onClick={back} className="link text-sm">
+                    Change number
+                  </button>
+                </p>
+              </motion.form>
+            )}
+          </AnimatePresence>
+        </motion.div>
+      </div>
+    </>
   );
 }

@@ -119,7 +119,7 @@ test.describe("as a signed-in player", () => {
   test("pays online for a slot with a friend splitting the cost", async ({ page }, info) => {
     await page.goto(`/play/${venueFor(info)}`);
     await pickFreeSlot(page, 3);
-    await page.getByRole("button", { name: "+ Add friend" }).click();
+    await page.getByRole("button", { name: "Add friend" }).click();
     await page.getByPlaceholder(/name/i).last().fill("Kabir");
     await expect(page.getByText(/each/).first()).toBeVisible();
     await page.getByRole("button", { name: /^Pay ₹/ }).click();

@@ -53,7 +53,7 @@ test("player", async ({ browser }, info) => {
   await days(page).nth(2).click();
   const free = page.locator("main button:visible:not([disabled])").filter({ hasText: /^\d{1,2} (AM|PM)₹/ });
   await free.nth(2).click();
-  await page.getByRole("button", { name: "+ Add friend" }).click();
+  await page.getByRole("button", { name: "Add friend" }).click();
   await snap(page, info, "13-booking-sheet");
   await page.getByRole("button", { name: /^Pay ₹/ }).click();
   await expect(page.getByText("You're booked!")).toBeVisible({ timeout: 15_000 });

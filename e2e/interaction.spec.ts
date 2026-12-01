@@ -4,7 +4,7 @@ import { statePath } from "./env";
 /** How the UI behaves while you use it: focus styles, menus vs popups, Esc, scroll lock. */
 
 const cityButton = (page: Page) => page.getByRole("button", { name: /^City:/ });
-const cityMenu = (page: Page) => page.getByRole("button", { name: /Moradabad/ });
+const cityMenu = (page: Page) => page.getByRole("menuitemradio", { name: /Moradabad/ });
 const loginSheet = (page: Page) => page.getByRole("dialog", { name: "Log in" });
 
 /** A visible orange ring drawn by the global :focus-visible rule. */
@@ -20,14 +20,13 @@ test("a focused text field shows one orange border, not a second ring inside it"
   const phone = page.getByPlaceholder("98765 43210");
   await expect(phone).toBeFocused();
   expect(await outline(page, 'input[placeholder="98765 43210"]')).toBe(false);
-  // the rounded box around +91 turns orange instead
-  const box = await phone.locator("xpath=..").evaluate((el) => getComputedStyle(el).borderColor);
-  expect(box).toBe("rgb(255, 122, 26)");
+  // the box around +91 shows the form system's focus state instead: ink border + soft orange halo
+  await expect.poll(() => phone.locator("xpath=..").evaluate((el) => getComputedStyle(el).boxShadow)).toContain("rgba(255, 122, 26");
 
   const name = page.getByPlaceholder("Your name (optional)");
   await name.focus();
   expect(await outline(page, 'input[placeholder="Your name (optional)"]')).toBe(false);
-  expect(await name.evaluate((el) => getComputedStyle(el).borderColor)).toBe("rgb(255, 122, 26)");
+  await expect.poll(() => name.evaluate((el) => getComputedStyle(el).boxShadow)).toContain("rgba(255, 122, 26");
 });
 
 test("keyboard focus on buttons still shows a ring", async ({ page }, info) => {

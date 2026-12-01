@@ -29,9 +29,35 @@ async function Content({ params }: { params: PageProps<"/play/[slug]">["params"]
   return <BookingView venue={d.venue} courts={d.courts} />;
 }
 
+/** Shaped like the booking page: header, day strip, slot grid. */
+function VenueSkeleton() {
+  return (
+    <main className="page" aria-busy="true">
+      <div className="skeleton h-5 w-24" />
+      <div className="mt-4 flex gap-4">
+        <div className="skeleton size-14 shrink-0" />
+        <div className="flex-1 space-y-2 pt-1">
+          <div className="skeleton h-7 w-2/3 max-w-xs" />
+          <div className="skeleton h-4 w-1/2 max-w-sm" />
+        </div>
+      </div>
+      <div className="mt-10 grid max-w-2xl grid-cols-7 gap-2">
+        {Array.from({ length: 7 }, (_, i) => (
+          <div key={i} className="skeleton h-14" />
+        ))}
+      </div>
+      <div className="mt-8 grid max-w-2xl grid-cols-3 gap-2 sm:grid-cols-4">
+        {Array.from({ length: 12 }, (_, i) => (
+          <div key={i} className="skeleton h-[3.75rem]" />
+        ))}
+      </div>
+    </main>
+  );
+}
+
 export default function VenuePage({ params }: PageProps<"/play/[slug]">) {
   return (
-    <Suspense fallback={<div className="h-[50vh] animate-pulse bg-ink/5" />}>
+    <Suspense fallback={<VenueSkeleton />}>
       <Content params={params} />
     </Suspense>
   );

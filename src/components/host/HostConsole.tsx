@@ -1,22 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, type Business, type Event } from "@/lib/api";
 import { whenIST } from "@/lib/format";
 import { roundName, SPORTS, sportEmoji, statusLabel, type Match, type Tournament, type TournamentDetail, type TournamentStatus } from "@/lib/host";
 import { useAuth } from "../Auth";
 import { toast } from "@/components/ui/Toast";
+import { Icon } from "@/components/ui/Icon";
+import { BizAvatar, EmptyState, ErrorState, PageHeader } from "@/components/ui/Primitives";
+import { StatusBadge } from "./TournamentView";
 
-const input = "w-full rounded-2xl border-2 border-ink/10 bg-white px-4 py-2.5 outline-none focus:border-saffron";
-
+/** Big − [n] + control: thumbs-friendly score entry. */
 function Stepper({ v, set, label }: { v: number; set: (n: number) => void; label: string }) {
   return (
-    <div className="flex items-center rounded-xl bg-ink/5 ring-saffron focus-within:ring-2">
-      <button type="button" onClick={() => set(Math.max(0, v - 1))} className="px-2.5 py-1.5 text-lg leading-none" aria-label={`${label}: minus one`}>−</button>
-      <input aria-label={label} value={v} onChange={(e) => set(Math.max(0, Number(e.target.value.replace(/\D/g, "")) || 0))} inputMode="numeric" className="w-12 bg-transparent text-center font-mono font-bold tabular-nums outline-none" />
-      <button type="button" onClick={() => set(v + 1)} className="px-2.5 py-1.5 text-lg leading-none" aria-label={`${label}: plus one`}>+</button>
+    <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-line-strong bg-surface focus-within:border-ink focus-within:shadow-[0_0_0_3px_rgba(255,122,26,0.22)]">
+      <button type="button" onClick={() => set(Math.max(0, v - 1))} className="grid size-11 place-items-center text-ink-2 transition-colors hover:bg-subtle hover:text-ink" aria-label={`${label}: minus one`}>
+        <Icon name="minus" size={18} />
+      </button>
+      <input
+        aria-label={label}
+        value={v}
+        onChange={(e) => set(Math.max(0, Number(e.target.value.replace(/\D/g, "")) || 0))}
+        inputMode="numeric"
+        className="h-11 w-12 border-x border-line bg-transparent text-center text-lg font-semibold tabular-nums text-ink outline-none"
+      />
+      <button type="button" onClick={() => set(v + 1)} className="grid size-11 place-items-center text-ink-2 transition-colors hover:bg-subtle hover:text-ink" aria-label={`${label}: plus one`}>
+        <Icon name="plus" size={18} />
+      </button>
     </div>
   );
 }
@@ -38,23 +49,49 @@ function ScoreRow({ m, onSaved }: { m: Match; onSaved: () => void }) {
     }
   };
   return (
-    <div className={`rounded-2xl p-3 ${m.status === "live" ? "bg-chili/10 ring-1 ring-chili/30" : m.status === "done" ? "bg-ink/[0.03]" : "bg-white ring-1 ring-ink/5"}`}>
-      <div className="grid grid-cols-[1fr_auto] items-center gap-2">
-        <span className="truncate text-sm font-semibold">{m.teamA?.name}</span>
-        <Stepper v={a} set={setA} label={`${m.teamA?.name ?? "Team A"} score`} />
-        <span className="truncate text-sm font-semibold">{m.teamB?.name}</span>
-        <Stepper v={b} set={setB} label={`${m.teamB?.name ?? "Team B"} score`} />
+    <li className="border-b border-line py-4">
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+        {m.status === "live" ? (
+          <span className="badge-success">
+            <span className="live-dot" aria-hidden /> Live
+          </span>
+        ) : m.status === "done" ? (
+          <span className="badge">
+            <Icon name="check" size={12} /> Final · {m.winner?.name ?? "draw"}
+          </span>
+        ) : (
+          <span className="badge">Scheduled</span>
+        )}
+        {m.court && <span className="text-ink-3">{m.court}</span>}
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] uppercase tracking-wider text-ink/60">
-          {m.status === "live" ? "🔴 live" : m.status === "done" ? `✓ ${m.winner?.name ?? "draw"}` : "scheduled"} {m.court && `· ${m.court}`}
-        </span>
-        <div className="flex gap-1.5">
-          <button disabled={busy} onClick={() => save("live")} className="rounded-lg bg-chili-deep px-3 py-1 text-xs font-semibold text-white disabled:opacity-50">Live</button>
-          <button disabled={busy} onClick={() => save("done")} className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-cream disabled:opacity-50">Final</button>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <span className="min-w-0 font-medium leading-snug text-ink [overflow-wrap:anywhere]">{m.teamA?.name}</span>
+          <Stepper v={a} set={setA} label={`${m.teamA?.name ?? "Team A"} score`} />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="min-w-0 font-medium leading-snug text-ink [overflow-wrap:anywhere]">{m.teamB?.name}</span>
+          <Stepper v={b} set={setB} label={`${m.teamB?.name ?? "Team B"} score`} />
         </div>
       </div>
-    </div>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+        <button type="button" disabled={busy} onClick={() => save("live")} className="btn-secondary">
+          <span className="live-dot" aria-hidden /> Save as live
+        </button>
+        <button type="button" disabled={busy} onClick={() => save("done")} className="btn-primary">
+          Save final
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function FormGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="border-t border-line pt-5 first:border-t-0 first:pt-0">
+      <legend className="float-left mb-3 w-full text-sm font-semibold text-ink">{title}</legend>
+      <div className="clear-both grid gap-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
   );
 }
 
@@ -68,7 +105,7 @@ function CreateTournament({ onCreated }: { onCreated: (slug: string) => void }) 
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   return (
     <form
-      className="grid gap-3 sm:grid-cols-2"
+      className="space-y-5"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -97,51 +134,114 @@ function CreateTournament({ onCreated }: { onCreated: (slug: string) => void }) 
         }
       }}
     >
-      <input required minLength={3} value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Tournament name, e.g. Winter Box Cricket Cup" className={`${input} sm:col-span-2`} />
-      <select aria-label="Sport" value={f.sport} onChange={(e) => set({ sport: e.target.value })} className={input}>
-        {SPORTS.map((s) => (
-          <option key={s} value={s}>{sportEmoji[s]} {s[0].toUpperCase() + s.slice(1)}</option>
-        ))}
-      </select>
-      <select aria-label="Format" value={f.format} onChange={(e) => set({ format: e.target.value })} className={input}>
-        <option value="knockout">Knockout (bracket)</option>
-        <option value="league">League (round robin)</option>
-      </select>
-      <label className="text-xs font-semibold text-ink/60">
-        Starts
-        <input
-          required
-          type="datetime-local"
-          // earliest pickable start is "now" in the browser's local time; set on focus so prerendering stays static
-          onFocus={(e) => (e.currentTarget.min = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16))}
-          value={f.startsAt} onChange={(e) => set({ startsAt: e.target.value })} className={`${input} mt-1 font-normal text-ink`} />
-      </label>
-      <label className="text-xs font-semibold text-ink/60">
-        Venue
-        <select value={f.venueId} onChange={(e) => set({ venueId: e.target.value })} className={`${input} mt-1 font-normal text-ink`}>
-          <option value="">Other / not listed</option>
-          {venues.map((v) => (
-            <option key={v._id} value={v._id}>{v.emoji} {v.name}</option>
-          ))}
-        </select>
-      </label>
-      <label className="text-xs font-semibold text-ink/60">
-        Entry fee per team (₹)
-        <input type="number" min={0} value={f.entryFee} onChange={(e) => set({ entryFee: Number(e.target.value) })} className={`${input} mt-1 font-normal text-ink`} />
-      </label>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="text-xs font-semibold text-ink/60">
-          Players / team
-          <input type="number" min={1} max={15} value={f.teamSize} onChange={(e) => set({ teamSize: Number(e.target.value) })} className={`${input} mt-1 font-normal text-ink`} />
-        </label>
-        <label className="text-xs font-semibold text-ink/60">
-          Max teams
-          <input type="number" min={2} max={64} value={f.maxTeams} onChange={(e) => set({ maxTeams: Number(e.target.value) })} className={`${input} mt-1 font-normal text-ink`} />
-        </label>
+      <FormGroup title="Basics">
+        <div className="sm:col-span-2">
+          <label htmlFor="ct-title" className="label">
+            Tournament name
+          </label>
+          <input id="ct-title" required minLength={3} value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Tournament name, e.g. Winter Box Cricket Cup" className="input" />
+        </div>
+        <div>
+          <label htmlFor="ct-sport" className="label">
+            Sport
+          </label>
+          <select id="ct-sport" value={f.sport} onChange={(e) => set({ sport: e.target.value })} className="input">
+            {SPORTS.map((s) => (
+              <option key={s} value={s}>
+                {sportEmoji[s]} {s[0].toUpperCase() + s.slice(1)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="ct-format" className="label">
+            Format
+          </label>
+          <select id="ct-format" value={f.format} onChange={(e) => set({ format: e.target.value })} className="input">
+            <option value="knockout">Knockout (bracket)</option>
+            <option value="league">League (round robin)</option>
+          </select>
+        </div>
+      </FormGroup>
+
+      <FormGroup title="When and where">
+        <div>
+          <label htmlFor="ct-start" className="label">
+            Starts
+          </label>
+          <input
+            id="ct-start"
+            required
+            type="datetime-local"
+            // earliest pickable start is "now" in the browser's local time; set on focus so prerendering stays static
+            onFocus={(e) => (e.currentTarget.min = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16))}
+            value={f.startsAt}
+            onChange={(e) => set({ startsAt: e.target.value })}
+            className="input"
+          />
+        </div>
+        <div>
+          <label htmlFor="ct-venue" className="label">
+            Venue
+          </label>
+          <select id="ct-venue" value={f.venueId} onChange={(e) => set({ venueId: e.target.value })} className="input">
+            <option value="">Other / not listed</option>
+            {venues.map((v) => (
+              <option key={v._id} value={v._id}>
+                {v.emoji} {v.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </FormGroup>
+
+      <FormGroup title="Teams and entry">
+        <div>
+          <label htmlFor="ct-fee" className="label">
+            Entry fee per team (₹)
+          </label>
+          <input id="ct-fee" type="number" min={0} inputMode="numeric" value={f.entryFee} onChange={(e) => set({ entryFee: Number(e.target.value) })} className="input tabular-nums" />
+          <p className="hint">Use 0 for a free tournament.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="ct-size" className="label">
+              Players / team
+            </label>
+            <input id="ct-size" type="number" min={1} max={15} inputMode="numeric" value={f.teamSize} onChange={(e) => set({ teamSize: Number(e.target.value) })} className="input tabular-nums" />
+          </div>
+          <div>
+            <label htmlFor="ct-max" className="label">
+              Max teams
+            </label>
+            <input id="ct-max" type="number" min={2} max={64} inputMode="numeric" value={f.maxTeams} onChange={(e) => set({ maxTeams: Number(e.target.value) })} className="input tabular-nums" />
+          </div>
+        </div>
+      </FormGroup>
+
+      <FormGroup title="Prizes and rules">
+        <div className="sm:col-span-2">
+          <label htmlFor="ct-prizes" className="label">
+            Prizes
+          </label>
+          <input id="ct-prizes" value={f.prizes} onChange={(e) => set({ prizes: e.target.value })} placeholder="₹10,000 + trophy, ₹3,000 runners-up" className="input" aria-describedby="ct-prizes-hint" />
+          <p id="ct-prizes-hint" className="hint">
+            Separate prizes with commas, winner first.
+          </p>
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="ct-rules" className="label">
+            Rules <span className="font-normal text-ink-3">(optional)</span>
+          </label>
+          <textarea id="ct-rules" value={f.rules} onChange={(e) => set({ rules: e.target.value })} rows={3} placeholder="Overs, timings, ball type…" className="input" />
+        </div>
+      </FormGroup>
+
+      <div className="border-t border-line pt-5">
+        <button disabled={busy} className="btn-primary w-full sm:w-auto">
+          {busy ? "Creating…" : "Create tournament"}
+        </button>
       </div>
-      <input value={f.prizes} onChange={(e) => set({ prizes: e.target.value })} placeholder="Prizes, comma separated (₹10,000 + trophy, ₹3,000 runners-up)" className={`${input} sm:col-span-2`} />
-      <textarea value={f.rules} onChange={(e) => set({ rules: e.target.value })} rows={3} placeholder="Rules (overs, timings, ball type…)" className={`${input} sm:col-span-2`} />
-      <button disabled={busy} className="btn-primary sm:col-span-2">{busy ? "Creating…" : "Create tournament"}</button>
     </form>
   );
 }
@@ -159,7 +259,7 @@ function StallGrid() {
   }, []);
   return (
     <form
-      className="grid gap-3 sm:grid-cols-[2fr_repeat(4,1fr)_auto]"
+      className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
         try {
@@ -170,44 +270,89 @@ function StallGrid() {
         }
       }}
     >
-      <select aria-label="Event" value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} className={input}>
-        {events.map((ev) => (
-          <option key={ev._id} value={ev.slug}>{ev.emoji} {ev.title}</option>
-        ))}
-      </select>
-      <input type="number" min={1} max={8} value={f.rows} onChange={(e) => setF({ ...f, rows: Number(e.target.value) })} title="Rows" aria-label="Rows" className={input} />
-      <input type="number" min={1} max={12} value={f.cols} onChange={(e) => setF({ ...f, cols: Number(e.target.value) })} title="Stalls per row" aria-label="Stalls per row" className={input} />
-      <input type="number" min={0} value={f.price} onChange={(e) => setF({ ...f, price: Number(e.target.value) })} title="Price (₹)" aria-label="Stall price in rupees" className={input} />
-      <select aria-label="Stall size" value={f.size} onChange={(e) => setF({ ...f, size: e.target.value })} className={input}>
-        <option value="small">Small</option>
-        <option value="large">Large</option>
-      </select>
-      <button disabled={!f.slug} className="btn-primary">Create</button>
-      <p className="text-xs text-ink/60 sm:col-span-6">Rows × stalls per row at ₹ price each. Locked once any stall is booked.</p>
+      <div>
+        <label htmlFor="sg-event" className="label">
+          Event
+        </label>
+        <select id="sg-event" value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} className="input">
+          {events.map((ev) => (
+            <option key={ev._id} value={ev.slug}>
+              {ev.emoji} {ev.title}
+            </option>
+          ))}
+        </select>
+        {events.length === 0 && <p className="hint">No events this week.</p>}
+      </div>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div>
+          <label htmlFor="sg-rows" className="label">
+            Rows
+          </label>
+          <input id="sg-rows" type="number" min={1} max={8} inputMode="numeric" value={f.rows} onChange={(e) => setF({ ...f, rows: Number(e.target.value) })} className="input tabular-nums" />
+        </div>
+        <div>
+          <label htmlFor="sg-cols" className="label">
+            Stalls per row
+          </label>
+          <input id="sg-cols" type="number" min={1} max={12} inputMode="numeric" value={f.cols} onChange={(e) => setF({ ...f, cols: Number(e.target.value) })} className="input tabular-nums" />
+        </div>
+        <div>
+          <label htmlFor="sg-price" className="label">
+            Price per stall (₹)
+          </label>
+          <input id="sg-price" type="number" min={0} inputMode="numeric" value={f.price} onChange={(e) => setF({ ...f, price: Number(e.target.value) })} className="input tabular-nums" />
+        </div>
+        <div>
+          <label htmlFor="sg-size" className="label">
+            Stall size
+          </label>
+          <select id="sg-size" value={f.size} onChange={(e) => setF({ ...f, size: e.target.value })} className="input">
+            <option value="small">Small</option>
+            <option value="large">Large</option>
+          </select>
+        </div>
+      </div>
+      <p className="hint mt-0">
+        {f.rows} × {f.cols} = {f.rows * f.cols} stalls. The layout is locked once any stall is booked.
+      </p>
+      <button disabled={!f.slug} className="btn-primary w-full sm:w-auto">
+        Create stall grid
+      </button>
     </form>
+  );
+}
+
+function Gate({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+  return (
+    <main className="page-narrow">
+      <PageHeader title="Organiser console" description="Run tournaments, enter live scores and sell event stalls." />
+      <EmptyState className="mt-8" icon="trophy" title={title} body={body} action={action} />
+    </main>
   );
 }
 
 export default function HostConsole() {
   const { user, ready, withLogin } = useAuth();
-  const [mine, setMine] = useState<Tournament[]>([]);
+  const [mine, setMine] = useState<Tournament[] | null>(null);
+  const [mineErr, setMineErr] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [detail, setDetail] = useState<TournamentDetail | null>(null);
   const [shuffle, setShuffle] = useState(false);
+  const [statusBusy, setStatusBusy] = useState(false);
   const [tick, setTick] = useState(0);
   const allowed = user?.role === "organizer" || user?.role === "merchant" || user?.role === "admin";
   // event stall layouts are set up by Nukkad admins (events have no owner account yet)
   const canStalls = user?.role === "admin";
 
-
   useEffect(() => {
     if (!allowed) return;
     api<{ organising: Tournament[] }>("/api/host/mine")
       .then((r) => {
+        setMineErr(false);
         setMine(r.organising);
         setSel((s) => s ?? r.organising[0]?.slug ?? null);
       })
-      .catch(() => {});
+      .catch(() => setMineErr(true));
   }, [allowed, tick]);
 
   useEffect(() => {
@@ -220,129 +365,200 @@ export default function HostConsole() {
   const playable = (detail?.matches ?? []).filter((m) => !m.bye && m.teamA && m.teamB);
   const rounds = detail?.rounds ?? 0;
 
-  if (ready && !user)
-    return (
-      <main className="mx-auto max-w-md px-5 pt-36 text-center">
-        <p className="text-5xl">🏆</p>
-        <h1 className="mt-3 font-display text-4xl font-extrabold">Organiser console</h1>
-        <p className="mt-2 text-ink/60">Run tournaments, enter live scores and sell event stalls.</p>
-        <button onClick={() => withLogin()} className="btn-primary mt-6">Log in</button>
-      </main>
-    );
+  if (ready && !user) return <Gate title="Log in to host" body="Run tournaments, enter live scores and sell event stalls." action={<button onClick={() => withLogin()} className="btn-primary">Log in</button>} />;
   if (ready && user && !allowed)
-    return (
-      <main className="mx-auto max-w-md px-5 pt-36 text-center">
-        <h1 className="font-display text-4xl font-extrabold">Organiser access needed</h1>
-        <p className="mt-2 text-ink/60">Venue owners and verified organisers can host tournaments. Join the list on the home page as an organiser and we&apos;ll set you up.</p>
-      </main>
-    );
+    return <Gate title="Organiser access needed" body="Venue owners and verified organisers can host tournaments. Join the list on the home page as an organiser and we'll set you up." action={<Link href="/" className="btn-secondary">Go to home</Link>} />;
+
+  const setStatus = async (s: TournamentStatus) => {
+    if (!t || t.status === s) return;
+    setStatusBusy(true);
+    try {
+      await api(`/api/host/tournaments/${t.slug}/status`, { body: { status: s } });
+      reload();
+    } catch (x) {
+      toast.error(x);
+    } finally {
+      setStatusBusy(false);
+    }
+  };
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 pt-28">
-      <p className="text-sm font-medium text-ink/60">Organiser console</p>
-      <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Run your tournaments</h1>
+    <main className="page">
+      <PageHeader
+        title="Organiser console"
+        description="Create tournaments, draw fixtures and keep scores live."
+        actions={
+          <a href="#create" className="btn-secondary">
+            <Icon name="plus" size={16} /> New tournament
+          </a>
+        }
+      />
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[18rem_1fr]">
-        <aside className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink/60">My tournaments</p>
-          {mine.length === 0 && <p className="rounded-2xl bg-white p-4 text-sm text-ink/60">None yet. Create one below.</p>}
-          {mine.map((x) => (
-            <button key={x._id} onClick={() => setSel(x.slug)} className={`relative w-full overflow-hidden rounded-2xl p-3 text-left transition ${sel === x.slug ? "bg-ink text-cream" : "bg-white hover:bg-white/70"}`}>
-              <p className="truncate font-semibold">{x.emoji} {x.title}</p>
-              <p className={`text-xs ${sel === x.slug ? "text-cream/60" : "text-ink/60"}`}>{statusLabel[x.status]} · {x.teamsCount}/{x.maxTeams} teams</p>
-            </button>
-          ))}
+      <div className="mt-8 grid gap-8 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <aside aria-labelledby="mine-title" className="lg:sticky lg:top-20 lg:self-start">
+          <h2 id="mine-title" className="section-title mb-2">
+            My tournaments {mine && <span className="font-normal tabular-nums text-ink-3">{mine.length}</span>}
+          </h2>
+          {mineErr ? (
+            <ErrorState message="Couldn't load your tournaments." onRetry={reload} />
+          ) : !mine ? (
+            <div aria-hidden className="space-y-2">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="skeleton h-14" />
+              ))}
+            </div>
+          ) : mine.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-line-strong px-4 py-5 text-sm text-ink-3">None yet. Create your first one below.</p>
+          ) : (
+            <ul className="panel max-h-80 overflow-y-auto p-1 lg:max-h-[calc(100svh-10rem)]">
+              {mine.map((x) => {
+                const on = sel === x.slug;
+                return (
+                  <li key={x._id}>
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setSel(x.slug)}
+                      className={`flex w-full items-center gap-3 rounded-md px-2.5 py-2.5 text-left transition-colors ${on ? "bg-subtle" : "hover:bg-subtle/70"}`}
+                    >
+                      <BizAvatar b={x} size={36} />
+                      <span className="min-w-0 flex-1">
+                        <span className={`block text-sm leading-snug [overflow-wrap:anywhere] ${on ? "font-semibold text-ink" : "font-medium text-ink"}`}>{x.title}</span>
+                        <span className="mt-0.5 flex items-center gap-2 text-xs text-ink-3">
+                          <StatusBadge status={x.status} />
+                          <span className="tabular-nums">
+                            {x.teamsCount}/{x.maxTeams} teams
+                          </span>
+                        </span>
+                      </span>
+                      {on && <Icon name="chevronRight" size={16} className="hidden text-ink-3 lg:block" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </aside>
 
-        <section className="min-w-0 space-y-6">
-          {t && detail && (
-            <motion.div key={t._id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="rounded-3xl bg-white p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-2xl font-bold">{t.emoji} {t.title}</h2>
-                  <p className="text-sm text-ink/60">{whenIST(t.startsAt)} · {t.format} · {detail.teams.length} confirmed teams</p>
-                </div>
-                <Link href={`/tournaments/${t.slug}`} className="rounded-xl bg-ink/5 px-3 py-2 text-sm font-semibold">Public page →</Link>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                {(["registration", "live", "completed"] as TournamentStatus[]).map((s) => (
-                  <button
-                    key={s}
-                    onClick={async () => {
-                      try {
-                        await api(`/api/host/tournaments/${t.slug}/status`, { body: { status: s } });
-                        reload();
-                      } catch (x) {
-                        toast.error(x);
-                      }
-                    }}
-                    className={`relative rounded-full px-3 py-1.5 text-sm font-semibold ${t.status === s ? "text-cream" : "text-ink/60"}`}
-                  >
-                    {t.status === s && <motion.span layoutId="host-status" className="absolute inset-0 rounded-full bg-ink" />}
-                    <span className="relative">{statusLabel[s]}</span>
-                  </button>
-                ))}
-                <span className="mx-2 h-6 w-px bg-ink/10" />
-                <label className="flex items-center gap-1.5 text-sm text-ink/60">
-                  <input type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} className="accent-saffron" /> Random draw
-                </label>
-                <button
-                  onClick={async () => {
-                    try {
-                      const r = await api<{ matches: number }>(`/api/host/tournaments/${t.slug}/fixtures`, { body: { shuffle } });
-                      toast.success(`${r.matches} fixtures generated`, { emoji: "📋" });
-                      reload();
-                    } catch (x) {
-                      toast.error(x);
-                    }
-                  }}
-                  className="rounded-xl bg-saffron-deep px-4 py-2 text-sm font-semibold text-white"
-                >
-                  {detail.matches.length ? "Regenerate fixtures" : "Generate fixtures"}
-                </button>
-              </div>
-
-              {playable.length > 0 && (
-                <div className="mt-6 space-y-5">
-                  {Array.from({ length: rounds }, (_, i) => playable.filter((m) => m.round === i + 1)).map((ms, i) =>
-                    ms.length ? (
-                      <div key={i}>
-                        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink/60">{roundName(i + 1, rounds, t.format)}</p>
-                        <div className="grid gap-2 md:grid-cols-2">
-                          {ms.map((m) => (
-                            <ScoreRow key={`${m._id}-${m.scoreA}-${m.scoreB}-${m.status}-${m.teamA?._id}-${m.teamB?._id}`} m={m} onSaved={reload} />
-                          ))}
-                        </div>
-                      </div>
-                    ) : null
-                  )}
-                </div>
-              )}
-              {detail.matches.length > 0 && playable.length === 0 && <p className="mt-4 text-sm text-ink/60">Waiting for earlier rounds to decide who plays.</p>}
-            </motion.div>
+        <div className="min-w-0 space-y-8">
+          {sel && !t && !mineErr && (
+            <div aria-hidden className="panel space-y-3 p-5">
+              <div className="skeleton h-6 w-1/2" />
+              <div className="skeleton h-4 w-1/3" />
+              <div className="skeleton h-10 w-full" />
+            </div>
           )}
 
-          <div className="rounded-3xl bg-white p-6">
-            <h2 className="mb-4 font-display text-2xl font-bold">Create a tournament</h2>
+          {t && detail && (
+            <section aria-labelledby="manage-title" className="panel">
+              <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
+                <div className="flex min-w-0 gap-3">
+                  <BizAvatar b={t} size={44} />
+                  <div className="min-w-0">
+                    <h2 id="manage-title" className="text-xl font-semibold leading-snug text-ink">
+                      {t.title}
+                    </h2>
+                    <p className="mt-0.5 text-sm text-ink-2">
+                      {whenIST(t.startsAt)} · <span className="capitalize">{t.format}</span> · {detail.teams.length} confirmed teams
+                    </p>
+                  </div>
+                </div>
+                <Link href={`/tournaments/${t.slug}`} className="btn-secondary btn-sm shrink-0 self-start">
+                  Public page <Icon name="external" size={14} />
+                </Link>
+              </div>
+
+              <div className="grid gap-5 border-b border-line p-4 sm:p-5 md:grid-cols-2">
+                <div>
+                  <p id="status-label" className="label">
+                    Status
+                  </p>
+                  <div role="group" aria-labelledby="status-label" className="segmented">
+                    {(["registration", "live", "completed"] as TournamentStatus[]).map((s) => (
+                      <button key={s} type="button" aria-pressed={t.status === s} disabled={statusBusy} onClick={() => setStatus(s)}>
+                        {statusLabel[s]}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="hint">Moves one step at a time: registering, live, completed.</p>
+                </div>
+                <div>
+                  <p className="label">Fixtures</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const r = await api<{ matches: number }>(`/api/host/tournaments/${t.slug}/fixtures`, { body: { shuffle } });
+                          toast.success(`${r.matches} fixtures generated`, { emoji: "📋" });
+                          reload();
+                        } catch (x) {
+                          toast.error(x);
+                        }
+                      }}
+                      className="btn-primary"
+                    >
+                      {detail.matches.length ? "Regenerate fixtures" : "Generate fixtures"}
+                    </button>
+                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-ink-2">
+                      <input type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} className="size-4 accent-[var(--color-ink)]" />
+                      Random draw
+                    </label>
+                  </div>
+                  <p className="hint">Drawing fixtures closes registration.</p>
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5">
+                <h3 className="section-title">Scores</h3>
+                {playable.length > 0 ? (
+                  <div className="mt-2 space-y-6">
+                    {Array.from({ length: rounds }, (_, i) => playable.filter((m) => m.round === i + 1)).map((ms, i) =>
+                      ms.length ? (
+                        <div key={i}>
+                          <h4 className="border-b border-line pb-2 text-sm font-medium text-ink-2">{roundName(i + 1, rounds, t.format)}</h4>
+                          <ul className="grid gap-x-8 xl:grid-cols-2">
+                            {ms.map((m) => (
+                              <ScoreRow key={`${m._id}-${m.scoreA}-${m.scoreB}-${m.status}-${m.teamA?._id}-${m.teamB?._id}`} m={m} onSaved={reload} />
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null
+                    )}
+                  </div>
+                ) : (
+                  <p className="mt-1 text-sm text-ink-3">
+                    {detail.matches.length > 0 ? "Waiting for earlier rounds to decide who plays." : "Generate fixtures to start entering scores."}
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
+
+          <section id="create" aria-labelledby="create-title" className="panel scroll-mt-20 p-4 sm:p-5">
+            <h2 id="create-title" className="section-title">
+              Create a tournament
+            </h2>
+            <p className="section-desc mb-5">Registrations open as soon as it&apos;s created.</p>
             <CreateTournament
-             
               onCreated={(slug) => {
                 setSel(slug);
                 reload();
               }}
             />
-          </div>
+          </section>
 
           {canStalls && (
-            <div className="rounded-3xl bg-white p-6">
-              <h2 className="font-display text-2xl font-bold">Sell stalls at an event</h2>
-              <p className="mb-4 text-sm text-ink/60">Food trucks and stalls book and pay on the event page.</p>
+            <section aria-labelledby="stalls-title" className="panel p-4 sm:p-5">
+              <h2 id="stalls-title" className="section-title">
+                Sell stalls at an event
+              </h2>
+              <p className="section-desc mb-5">Food trucks and stalls book and pay on the event page.</p>
               <StallGrid />
-            </div>
+            </section>
           )}
-        </section>
+        </div>
       </div>
-
     </main>
   );
 }

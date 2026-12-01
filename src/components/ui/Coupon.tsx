@@ -2,27 +2,33 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { api, type Business } from "@/lib/api";
 import { useAuth } from "../Auth";
 import { toast } from "@/components/ui/Toast";
-import { ModalEffects } from "@/components/ui/overlay";
+import { ModalEffects, useFocusTrap } from "@/components/ui/overlay";
+import { BizAvatar } from "@/components/ui/Primitives";
+import { Icon } from "@/components/ui/Icon";
 
-type Shown = { code: string; title: string; business: Pick<Business, "name" | "emoji" | "theme"> };
-type Ctx = { claim: (dealId: string, title: string, business: Shown["business"]) => void; show: (s: Shown) => void };
+/** `endsAt` is optional: pass the deal's end time and the coupon shows how long it's valid. */
+type Shown = { code: string; title: string; business: Pick<Business, "name" | "emoji" | "theme">; endsAt?: string };
+type Ctx = { claim: (dealId: string, title: string, business: Shown["business"], endsAt?: string) => void; show: (s: Shown) => void };
 
 const CouponCtx = createContext<Ctx | null>(null);
 export const useCoupon = () => useContext(CouponCtx)!;
+
+const validUntil = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
 
 export function CouponProvider({ children }: { children: ReactNode }) {
   const { withLogin } = useAuth();
   const [shown, setShown] = useState<Shown | null>(null);
 
-  const claim: Ctx["claim"] = (dealId, title, business) =>
+  const claim: Ctx["claim"] = (dealId, title, business, endsAt) =>
     withLogin(async () => {
       try {
         const r = await api<{ claim: { code: string } }>(`/api/deals/${dealId}/claim`, { method: "POST" });
-        setShown({ code: r.claim.code, title, business });
+        setShown({ code: r.claim.code, title, business, endsAt });
       } catch (e) {
         toast.error(e, { emoji: "🎟️" });
       }
@@ -31,39 +37,79 @@ export function CouponProvider({ children }: { children: ReactNode }) {
   return (
     <CouponCtx.Provider value={{ claim, show: setShown }}>
       {children}
-      <AnimatePresence>
-        {shown && (
-          <>
-            <ModalEffects onClose={() => setShown(null)} />
-            <motion.div className="fixed inset-0 z-[85] bg-black/60 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShown(null)} />
-            <motion.div
-              className="fixed inset-x-4 top-1/2 z-[86] mx-auto max-w-sm -translate-y-1/2"
-              initial={{ scale: 0.6, opacity: 0, rotate: -6 }}
-              animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 260, damping: 20 }}
-            >
-              <div className="overflow-hidden rounded-3xl bg-white shadow-2xl">
-                <div className="relative p-6 text-white" style={{ background: `linear-gradient(135deg, ${shown.business.theme.from}, ${shown.business.theme.to})` }}>
-                  <p className="text-sm opacity-80">{shown.business.emoji} {shown.business.name}</p>
-                  <p className="mt-1 font-display text-2xl font-bold leading-tight">{shown.title}</p>
-                  {/* ticket notches */}
-                  <span className="absolute -bottom-3 -left-3 h-6 w-6 rounded-full bg-black/60" />
-                  <span className="absolute -bottom-3 -right-3 h-6 w-6 rounded-full bg-black/60" />
-                </div>
-                <div className="flex flex-col items-center border-t-2 border-dashed border-ink/10 p-6">
-                  <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.2, type: "spring" }}>
-                    <QRCodeSVG value={`NUKKAD:${shown.code}`} size={168} level="M" />
-                  </motion.div>
-                  <p className="mt-4 font-mono text-3xl font-bold tracking-[0.3em]">{shown.code}</p>
-                  <p className="mt-1 text-center text-sm text-ink/60">Show this at the counter. Saved in My coupons.</p>
-                  <button onClick={() => setShown(null)} className="btn-primary mt-5 w-full">Done</button>
-                </div>
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      <AnimatePresence>{shown && <CouponDialog key={shown.code} c={shown} onClose={() => setShown(null)} />}</AnimatePresence>
     </CouponCtx.Provider>
+  );
+}
+
+function CouponDialog({ c, onClose }: { c: Shown; onClose: () => void }) {
+  const trap = useFocusTrap<HTMLDivElement>();
+  const id = useId();
+  const [sheet] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639.98px)").matches);
+  const [expired] = useState(() => (c.endsAt ? new Date(c.endsAt).getTime() < Date.now() : false));
+
+  return (
+    <>
+      <ModalEffects onClose={onClose} />
+      <motion.div aria-hidden className="fixed inset-0 z-[85] bg-ink/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} onClick={onClose} />
+      <div className="pointer-events-none fixed inset-0 z-[86] flex items-end justify-center sm:items-center sm:p-6">
+        <motion.div
+          ref={trap}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`${id}-title`}
+          aria-describedby={`${id}-how`}
+          tabIndex={-1}
+          className="pointer-events-auto max-h-[94dvh] w-full overflow-y-auto rounded-t-xl bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-2 text-ink shadow-pop outline-none sm:max-w-sm sm:rounded-xl sm:p-6"
+          initial={sheet ? { y: "100%" } : { opacity: 0, y: 12, scale: 0.98 }}
+          animate={sheet ? { y: 0 } : { opacity: 1, y: 0, scale: 1 }}
+          exit={sheet ? { y: "100%" } : { opacity: 0, y: 8, scale: 0.98 }}
+          transition={sheet ? { type: "spring", stiffness: 380, damping: 38 } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-line-strong sm:hidden" />
+
+          <div className="flex items-start gap-3">
+            <BizAvatar b={c.business} size={40} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm text-ink-2">{c.business.name}</p>
+              <h2 id={`${id}-title`} className="text-lg font-semibold leading-snug tracking-tight">
+                {c.title}
+              </h2>
+            </div>
+            <button type="button" onClick={onClose} aria-label="Close" className="btn-icon -mr-2 -mt-1 size-10">
+              <Icon name="x" size={20} />
+            </button>
+          </div>
+
+          {/* the code is the point of this screen: big, high contrast, scannable */}
+          <div className="mt-5 flex flex-col items-center rounded-lg border border-line px-4 pb-5 pt-5">
+            <div className="rounded-md bg-white p-2">
+              <QRCodeSVG value={`NUKKAD:${c.code}`} size={176} level="M" fgColor="#17140f" bgColor="#ffffff" title={`QR code for coupon ${c.code}`} />
+            </div>
+            <p className="mt-4 text-xs font-medium text-ink-3">Coupon code</p>
+            <p className="mt-0.5 select-all break-all text-center font-mono text-4xl font-bold tracking-[0.18em] text-ink">
+              {c.code}
+            </p>
+            {c.endsAt && (
+              <p className={`mt-3 inline-flex items-center gap-1.5 text-sm ${expired ? "font-medium text-danger" : "text-ink-2"}`}>
+                <Icon name="clock" size={15} className={expired ? "" : "text-ink-3"} />
+                {expired ? "This deal has ended" : `Valid until ${validUntil(c.endsAt)}`}
+              </p>
+            )}
+          </div>
+
+          <p id={`${id}-how`} className="mt-4 flex items-start gap-2 text-sm text-ink-2">
+            <Icon name="store" size={16} className="mt-0.5 text-ink-3" />
+            <span>
+              <span className="font-semibold text-ink">Show this at the counter.</span> It&apos;s also saved in My coupons.
+            </span>
+          </p>
+
+          <button onClick={onClose} className="btn-primary btn-lg mt-5 w-full">
+            Done
+          </button>
+        </motion.div>
+      </div>
+    </>
   );
 }

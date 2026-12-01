@@ -4,7 +4,10 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { API_URL, isLive, type Business, type Event } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
-import { kindLabel, whenIST } from "@/lib/format";
+import { kindLabel } from "@/lib/format";
+import { DateBlock } from "@/components/pulse/Cards";
+import { Icon } from "@/components/ui/Icon";
+import { BizAvatar, EmptyState, PageHeader } from "@/components/ui/Primitives";
 import { CATEGORIES, SITE_URL, type CategorySlug } from "@/lib/site";
 
 /* City landing pages that answer searches like "food trucks in Bareilly" or "turf booking Bareilly":
@@ -74,77 +77,134 @@ async function Listing({ params }: { params: PageProps<"/[city]/[category]">["pa
   const others = [...Object.entries(CATEGORIES).map(([k, v]) => [k, v.title] as const), ["events", "Events"] as const].filter(([k]) => k !== p.category);
 
   return (
-    <main className="mx-auto max-w-5xl px-5 pb-24 pt-28">
+    <main className="page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
-      <nav aria-label="Breadcrumb" className="text-sm text-ink/60">
-        <Link href="/" className="hover:underline">{BRAND.name}</Link> › <span>{p.city.name}</span>
+      <nav aria-label="Breadcrumb" className="mb-1 flex flex-wrap items-center gap-1 text-sm font-medium text-ink-3">
+        <Link href="/" className="hover:text-ink hover:underline">{BRAND.name}</Link>
+        <Icon name="chevronRight" size={14} />
+        <Link href="/pulse" className="hover:text-ink hover:underline">{p.city.name}</Link>
+        <Icon name="chevronRight" size={14} />
+        <span aria-current="page" className="text-ink-2">{p.category === "events" ? "Events" : CATEGORIES[p.category].title}</span>
       </nav>
-      <h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
-        <span aria-hidden>{c.emoji}</span> {c.h1}
-      </h1>
-      <p className="mt-3 max-w-2xl text-lg text-ink/70">{c.blurb}</p>
+      <PageHeader
+        title={c.h1}
+        description={c.blurb}
+      />
 
       {items.length === 0 ? (
-        <div className="mt-10 rounded-3xl bg-white p-8 text-center">
-          <p className="font-display text-2xl font-bold">Nothing listed here yet</p>
-          <p className="mt-2 text-ink/60">Run one in {p.city.name}? Listing is free.</p>
-          <Link href="/list" className="btn-primary mt-5 inline-block">List your business</Link>
-        </div>
+        <EmptyState
+          className="mt-8"
+          icon={p.category === "events" ? "calendar" : "store"}
+          title="Nothing listed here yet"
+          body={p.category === "events" ? `No upcoming events in ${p.city.name} right now. Check back soon.` : `Run one in ${p.city.name}? Listing is free.`}
+          action={p.category === "events" ? <Link href="/pulse" className="btn-secondary">See what&apos;s on</Link> : <Link href="/list" className="btn-primary">List your business</Link>}
+        />
       ) : p.category === "events" ? (
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-          {events.map((e) => (
-            <li key={e._id}>
-              <Link href={`/events/${e.slug}`} className="flex h-full gap-4 rounded-3xl bg-white p-5 transition hover:-translate-y-0.5 hover:shadow-lg">
-                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-cream text-3xl" aria-hidden>{e.emoji}</span>
-                <span className="min-w-0">
-                  <span className="block font-display text-xl font-bold leading-tight">{e.title}</span>
-                  <span className="mt-1 block text-sm text-ink/60">{whenIST(e.startsAt)}{e.venue ? ` · ${e.venue}` : ""}</span>
-                  <span className="mt-1 block text-sm font-semibold">{e.price ? `₹${e.price}` : "Free"} · {e.rsvpCount} going</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {businesses.map((b) => (
-            <li key={b._id}>
-              <Link href={href(b)} className="flex h-full flex-col overflow-hidden rounded-3xl bg-white transition hover:-translate-y-0.5 hover:shadow-lg">
-                <span className="relative grid h-28 place-items-center text-5xl" style={{ background: `linear-gradient(135deg, ${b.theme.from}, ${b.theme.to})` }} aria-hidden>
-                  {b.emoji}
-                  {isLive(b) && <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-ink/80 px-2.5 py-1 text-xs font-semibold text-white"><span className="live-dot" /> Live now</span>}
-                </span>
-                <span className="flex flex-1 flex-col p-5">
-                  <span className="font-display text-xl font-bold leading-tight">{b.name}</span>
-                  <span className="mt-1 text-sm text-ink/60">{kindLabel[b.kind]} · {b.area}</span>
-                  {b.tagline && <span className="mt-2 text-sm text-ink/75">{b.tagline}</span>}
-                  <span className="mt-auto pt-3 text-sm font-semibold">
-                    {b.opening.status === "coming_soon" ? "⏳ Opening soon" : b.rating.count ? `★ ${b.rating.avg.toFixed(1)} · ${b.rating.count} verified` : "New on Nukkad"}
+        <section aria-labelledby="list-title" className="mt-8">
+          <h2 id="list-title" className="mb-3 text-sm text-ink-3">
+            <span className="tabular-nums">{events.length}</span> upcoming
+          </h2>
+          <ul className="divide-y divide-line border-y border-line">
+            {events.map((e) => (
+              <li key={e._id}>
+                <Link href={`/events/${e.slug}`} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-3 transition-colors hover:bg-subtle">
+                  <DateBlock at={e.startsAt} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold leading-snug text-ink">
+                      <span aria-hidden className="mr-1">{e.emoji}</span>
+                      {e.title}
+                    </span>
+                    {e.venue && <span className="block truncate text-sm text-ink-2">{e.venue}</span>}
+                    <span className="block text-xs tabular-nums text-ink-3">
+                      {e.price ? `₹${e.price}` : "Free"} · {e.rsvpCount} going
+                    </span>
                   </span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+                  <Icon name="chevronRight" size={18} className="text-ink-3" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <section aria-labelledby="list-title" className="mt-8">
+          <h2 id="list-title" className="mb-3 text-sm text-ink-3">
+            <span className="tabular-nums">{businesses.length}</span> {businesses.length === 1 ? "place" : "places"}
+            {p.category === "food-trucks" ? " · live trucks first" : ""}
+          </h2>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {businesses.map((b) => (
+              <li key={b._id}>
+                <Link href={href(b)} className="flex h-full items-start gap-3 rounded-lg border border-line bg-surface p-4 transition-colors hover:border-line-strong">
+                  <BizAvatar b={{ emoji: b.emoji, theme: b.theme, photo: b.photo }} size={48} />
+                  <span className="flex min-w-0 flex-1 flex-col self-stretch">
+                    <span className="font-semibold leading-snug text-ink">{b.name}</span>
+                    <span className="text-sm text-ink-2">{kindLabel[b.kind]} · {b.area}</span>
+                    {b.tagline && <span className="mt-1 line-clamp-2 text-sm text-ink-3">{b.tagline}</span>}
+                    <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-2.5 text-xs">
+                      {isLive(b) && (
+                        <span className="badge-success">
+                          <span className="live-dot mr-0.5" /> Live now
+                        </span>
+                      )}
+                      {b.opening.status === "coming_soon" ? (
+                        <span className="badge-accent">Opening soon</span>
+                      ) : b.rating.count ? (
+                        <span className="inline-flex items-center gap-1 text-ink-2">
+                          <Icon name="star" size={13} fill="currentColor" className="text-accent" />
+                          <span className="font-semibold tabular-nums text-ink">{b.rating.avg.toFixed(1)}</span>
+                          <span className="text-ink-3">· {b.rating.count} verified</span>
+                        </span>
+                      ) : (
+                        <span className="badge">New on {BRAND.name}</span>
+                      )}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
-      <section className="mt-14">
-        <h2 className="font-display text-xl font-bold">More in {p.city.name}</h2>
+      <section aria-labelledby="more-title" className="mt-12 border-t border-line pt-8">
+        <h2 id="more-title" className="section-title">More in {p.city.name}</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           {others.map(([k, label]) => (
-            <Link key={k} href={`/${p.city.slug}/${k}`} className="chip">{label}</Link>
+            <Link key={k} href={`/${p.city.slug}/${k}`} className="chip min-h-10">{label}</Link>
           ))}
-          <Link href="/pulse" className="chip">What&apos;s on tonight</Link>
-          <Link href="/tournaments" className="chip">Tournaments</Link>
+          <Link href="/pulse" className="chip min-h-10">What&apos;s on tonight</Link>
+          <Link href="/tournaments" className="chip min-h-10">Tournaments</Link>
         </div>
       </section>
     </main>
   );
 }
 
+function ListingSkeleton() {
+  return (
+    <main className="page" aria-busy="true" aria-label="Loading">
+      <div className="skeleton h-4 w-48" />
+      <div className="skeleton mt-3 h-8 w-3/4 max-w-md" />
+      <div className="skeleton mt-3 h-4 w-full max-w-xl" />
+      <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="flex gap-3 rounded-lg border border-line bg-surface p-4">
+            <div className="skeleton size-12 shrink-0" />
+            <div className="flex-1 space-y-2">
+              <div className="skeleton h-4 w-2/3" />
+              <div className="skeleton h-3 w-1/2" />
+              <div className="skeleton h-3 w-4/5" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </main>
+  );
+}
+
 export default function CategoryPage({ params }: PageProps<"/[city]/[category]">) {
   return (
-    <Suspense fallback={<div className="mx-auto h-[60vh] max-w-5xl animate-pulse bg-ink/5" />}>
+    <Suspense fallback={<ListingSkeleton />}>
       <Listing params={params} />
     </Suspense>
   );

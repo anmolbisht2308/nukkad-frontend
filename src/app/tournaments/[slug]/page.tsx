@@ -30,7 +30,19 @@ async function Content({ params }: { params: PageProps<"/tournaments/[slug]">["p
 
 export default function TournamentPage({ params }: PageProps<"/tournaments/[slug]">) {
   return (
-    <Suspense fallback={<div className="h-[60vh] animate-pulse bg-ink/5" />}>
+    <Suspense
+      fallback={
+        <main className="page" aria-busy="true">
+          <div className="skeleton h-4 w-24" />
+          <div className="skeleton mt-4 h-9 w-2/3 max-w-md" />
+          <div className="skeleton mt-3 h-4 w-1/2 max-w-sm" />
+          <div className="mt-8 grid gap-10 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="skeleton h-72" />
+            <div className="skeleton hidden h-56 md:block" />
+          </div>
+        </main>
+      }
+    >
       <Content params={params} />
     </Suspense>
   );

@@ -8,7 +8,6 @@ import { mapsLink } from "@/lib/format";
 import { pay, rupees } from "@/lib/pay";
 import {
   dateChip,
-  gradient,
   hourLabel,
   longDate,
   nextDays,
@@ -18,34 +17,42 @@ import {
   type Availability,
   type BookingResponse,
   type Court,
+  type Slot,
   type Venue,
 } from "@/lib/play";
 import { useAuth } from "../Auth";
 import { ModalEffects } from "@/components/ui/overlay";
+import { Icon, WhatsAppIcon } from "@/components/ui/Icon";
+import { BizAvatar, ErrorState, Meta } from "@/components/ui/Primitives";
 
-const ease = [0.22, 1, 0.36, 1] as const;
 type Phase = "idle" | "creating" | "paying" | "done";
+/** Stable ref callback: moves focus into the confirmation once, when it opens. */
+const focusOnMount = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
 
-function Burst() {
-  const bits = ["🎉", "⚡", "🏆", "✨", "🔥", "🙌", "🎊", "💥"];
+function SlotButton({ s, picked, onTap }: { s: Slot; picked: boolean; onTap: () => void }) {
+  const free = s.status === "free";
+  const tone = picked
+    ? "border-ink bg-ink text-white"
+    : free
+      ? "border-line-strong bg-surface text-ink hover:border-ink"
+      : "border-transparent bg-subtle text-ink-3";
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      {Array.from({ length: 22 }, (_, i) => {
-        const a = (i / 22) * Math.PI * 2;
-        const d = 120 + (i % 4) * 40;
-        return (
-          <motion.span
-            key={i}
-            className="absolute left-1/2 top-1/3 text-2xl"
-            initial={{ x: 0, y: 0, scale: 0, opacity: 1 }}
-            animate={{ x: Math.cos(a) * d, y: Math.sin(a) * d + 60, scale: 1.2, opacity: 0, rotate: (i % 2 ? 1 : -1) * 180 }}
-            transition={{ duration: 1.4, ease: "easeOut", delay: (i % 5) * 0.03 }}
-          >
-            {bits[i % bits.length]}
-          </motion.span>
-        );
-      })}
-    </div>
+    <button
+      type="button"
+      disabled={!free}
+      aria-pressed={free ? picked : undefined}
+      onClick={onTap}
+      className={`relative flex min-h-[3.75rem] flex-col justify-center rounded-md border px-3 py-2 text-left transition-colors duration-150 ${tone}`}
+    >
+      <span className={`block font-semibold tabular-nums ${free ? "" : "line-through decoration-ink-3/50"}`}>{hourLabel(s.hour)}</span>
+      <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm tabular-nums">
+        {s.status === "booked" ? "Booked" : s.status === "past" ? "Past" : rupees(s.price)}
+        {s.peak && free && (
+          <span className={`text-[11px] font-semibold uppercase tracking-wide ${picked ? "text-white/80" : "text-accent-ink"}`}>Peak</span>
+        )}
+      </span>
+      {picked && <Icon name="check" size={14} strokeWidth={2.5} className="absolute right-2 top-2" />}
+    </button>
   );
 }
 
@@ -56,18 +63,23 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
   const [courtId, setCourtId] = useState(courts[0]?._id ?? "");
   const [sel, setSel] = useState<{ key: string; start: number; hours: number } | null>(null);
   const [avail, setAvail] = useState<Availability | null>(null);
+  const [availErr, setAvailErr] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [payMode, setPayMode] = useState<"online" | "venue">("online");
   const [friends, setFriends] = useState<{ name: string; phone: string }[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
   const [err, setErr] = useState<string | null>(null);
-  const [done, setDone] = useState<{ amount: number; share: number; label: string } | null>(null);
+  const [done, setDone] = useState<{ amount: number; share: number; label: string; mode: "online" | "venue" } | null>(null);
 
   useEffect(() => {
     let alive = true;
     api<Availability>(`/api/play/venues/${venue.slug}/availability?date=${date}`, { auth: false })
-      .then((a) => alive && setAvail(a))
-      .catch(() => {});
+      .then((a) => {
+        if (!alive) return;
+        setAvail(a);
+        setAvailErr(null);
+      })
+      .catch(() => alive && setAvailErr(date));
     return () => {
       alive = false;
     };
@@ -76,6 +88,7 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
   const key = `${date}:${courtId}`;
   const selection = sel?.key === key ? sel : null; // selection resets when date/court changes
   const view = avail?.date === date ? avail : null;
+  const loadFailed = !view && availErr === date;
   const court = courts.find((c) => c._id === courtId);
   const slots = view?.courts.find((c) => c._id === courtId)?.slots ?? [];
 
@@ -88,6 +101,7 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
   const amount = selection ? slots.filter((s) => s.hour >= selection.start && s.hour < selection.start + selection.hours).reduce((a, s) => a + s.price, 0) : 0;
   const people = 1 + friends.filter((f) => f.name.trim()).length;
   const share = Math.ceil(amount / people);
+  const busy = phase === "creating" || phase === "paying";
 
   const tap = (hour: number) => {
     setErr(null);
@@ -118,7 +132,12 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
           const proof = await pay(r.order, { name: venue.name, description: `${court.name} · ${longDate(date)} ${rangeLabel(selection.start, selection.hours)}` });
           await api(`/api/play/bookings/${r.booking._id}/confirm`, { body: { proof } });
         }
-        setDone({ amount: r.booking.amount, share: r.booking.participants[0]?.share ?? r.booking.amount, label: `${court.name} · ${longDate(date)}, ${rangeLabel(selection.start, selection.hours)}` });
+        setDone({
+          amount: r.booking.amount,
+          share: r.booking.participants[0]?.share ?? r.booking.amount,
+          label: `${court.name} · ${longDate(date)}, ${rangeLabel(selection.start, selection.hours)}`,
+          mode: payMode,
+        });
         setPhase("done");
         setSel(null);
         setFriends([]);
@@ -130,185 +149,284 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
       }
     });
 
+  const actionLabel = phase === "creating" ? "Holding your slot…" : phase === "paying" ? "Processing payment…" : payMode === "online" ? `Pay ${rupees(amount)}` : "Reserve slot";
+  const hasSelection = !!selection && !!court && phase !== "done";
+
   return (
-    <main className="pb-72">
-      {/* hero */}
-      <section className="relative overflow-hidden pb-14 pt-28 text-white" style={gradient(venue.theme)}>
-        <motion.div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/10" animate={{ scale: [1, 1.08, 1] }} transition={{ duration: 6, repeat: Infinity }} />
-        <div className="relative mx-auto flex max-w-5xl flex-col items-start gap-4 px-5 sm:flex-row sm:items-end sm:gap-6">
-          <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 200, damping: 14 }} className="grid h-16 w-16 shrink-0 place-items-center rounded-[1.4rem] text-3xl sm:h-24 sm:w-24 sm:rounded-[2rem] sm:text-5xl bg-white/20 ring-1 ring-white/30 backdrop-blur sm:h-32 sm:w-32 sm:text-6xl">
-            {venue.emoji}
-          </motion.div>
-          <div>
-            <motion.h1 style={{ ["--d" as string]: "0.05s" }} className="hero-in font-display text-4xl font-extrabold leading-[0.95] tracking-tight sm:text-6xl">
-              {venue.name}
-            </motion.h1>
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="mt-2 text-white/85">
-              {venue.tagline}
-            </motion.p>
-            <p className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
-              <span className="rounded-full bg-white/20 px-3 py-1">📍 {venue.area}</span>
-              <span className="rounded-full bg-white/20 px-3 py-1">★ {venue.rating.avg.toFixed(1)}</span>
-              {venue.hours && <span className="rounded-full bg-white/20 px-3 py-1">🕒 {venue.hours}</span>}
-              <a href={mapsLink(venue.location.coordinates)} target="_blank" rel="noreferrer" className="rounded-full bg-white/20 px-3 py-1 underline-offset-2 hover:underline">
-                Directions ↗
-              </a>
-            </p>
+    <main className={`page ${hasSelection ? "pb-44 md:pb-16" : ""}`}>
+      <Link href="/play" className="-ml-1 inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-sm font-medium text-ink-2 hover:text-ink">
+        <Icon name="chevronLeft" size={16} />
+        All venues
+      </Link>
+
+      {/* venue header */}
+      <header className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 gap-4">
+          <BizAvatar b={venue} size={56} />
+          <div className="min-w-0">
+            <h1 className="page-title">{venue.name}</h1>
+            {venue.tagline && <p className="mt-1 text-ink-2">{venue.tagline}</p>}
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+              <Meta icon="pin">{venue.area}</Meta>
+              {venue.hours && <Meta icon="clock">{venue.hours}</Meta>}
+              {venue.rating.count > 0 ? (
+                <span className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+                  <Icon name="star" size={15} fill="currentColor" className="text-accent" />
+                  <span className="tabular-nums">{venue.rating.avg.toFixed(1)}</span>
+                  <span className="text-ink-3">({venue.rating.count})</span>
+                </span>
+              ) : (
+                <Meta icon="star">New venue</Meta>
+              )}
+            </div>
           </div>
         </div>
-      </section>
+        <a href={mapsLink(venue.location.coordinates)} target="_blank" rel="noreferrer" className="btn-secondary w-full shrink-0 sm:w-auto">
+          <Icon name="navigation" size={16} />
+          Directions
+        </a>
+      </header>
 
-      <div className="mx-auto max-w-5xl px-5">
-        {/* date strip */}
-        <div className="no-scrollbar -mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-1">
-          {days.map((d) => {
-            const c = dateChip(d);
-            const on = d === date;
-            return (
-              <button key={d} onClick={() => setDate(d)} className="relative flex w-16 shrink-0 flex-col items-center rounded-2xl py-2.5">
-                {on && <motion.span layoutId="date-pill" className="absolute inset-0 rounded-2xl bg-ink" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
-                {!on && <span className="absolute inset-0 rounded-2xl bg-white" />}
-                <span className={`relative text-xs font-medium ${on ? "text-cream/70" : "text-ink/60"}`}>{c.top}</span>
-                <span className={`relative font-display text-2xl font-bold ${on ? "text-cream" : ""}`}>{c.bottom}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* court tabs */}
-        <div className="mt-5 flex flex-wrap gap-2">
-          {courts.map((c) => (
-            <button key={c._id} onClick={() => setCourtId(c._id)} className="relative rounded-full px-4 py-2 text-sm font-semibold">
-              {courtId === c._id && <motion.span layoutId="court-pill" className="absolute inset-0 rounded-full bg-gradient-to-r from-saffron to-chili" />}
-              <span className={`relative ${courtId === c._id ? "text-white" : "text-ink/60"}`}>
-                {SPORT_META[c.sport].emoji} {c.name}
-              </span>
-            </button>
-          ))}
-        </div>
-        {court && (
-          <p className="mt-3 text-sm text-ink/60">
-            {rupees(court.pricePerHour)}/hr · <span className="font-semibold text-saffron-deep">🔥 peak {rupees(court.peakPricePerHour)}/hr</span> ({hourLabel(court.peakFrom)}–{hourLabel(court.peakTo)}) · tap a slot, tap the next one to add an hour
-          </p>
-        )}
-
-        {/* slot grid */}
-        <AnimatePresence mode="wait">
-          <motion.div key={key + (view ? "-ok" : "-load")} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
-            {!view && Array.from({ length: 12 }, (_, i) => <div key={i} className="h-[74px] animate-pulse rounded-2xl bg-ink/5" />)}
-            {view &&
-              slots.map((s, i) => {
-                const picked = !!selection && s.hour >= selection.start && s.hour < selection.start + selection.hours;
-                const free = s.status === "free";
+      <div className="mt-8 md:grid md:grid-cols-[minmax(0,1fr)_19rem] md:items-start md:gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* picker */}
+        <div className="min-w-0 space-y-6">
+          <section aria-labelledby="day-h">
+            <h2 id="day-h" className="section-title mb-3">Pick a day</h2>
+            <div role="group" aria-labelledby="day-h" className="grid grid-cols-7 gap-1.5 sm:gap-2">
+              {days.map((d) => {
+                const c = dateChip(d);
+                const on = d === date;
                 return (
-                  <motion.button
-                    key={s.hour}
-                    initial={{ opacity: 0, y: 12, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: picked ? 1.04 : 1 }}
-                    transition={{ duration: 0.35, delay: Math.min(i, 18) * 0.02, ease }}
-                    whileTap={free ? { scale: 0.92 } : undefined}
-                    disabled={!free}
-                    onClick={() => tap(s.hour)}
-                    className={`relative overflow-hidden rounded-2xl px-2 py-3 text-left transition-colors ${
-                      picked ? "bg-ink text-cream shadow-lg" : free ? "bg-white hover:bg-mint/15" : "bg-ink/5 text-ink/30"
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={longDate(d)}
+                    onClick={() => setDate(d)}
+                    className={`flex min-h-14 flex-col items-center justify-center rounded-md border px-0.5 py-1.5 transition-colors duration-150 ${
+                      on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-line-strong"
                     }`}
                   >
-                    {picked && <motion.span layoutId="slot-glow" className="absolute inset-0 rounded-2xl ring-2 ring-mint" />}
-                    <span className="relative block font-display text-lg font-bold">{hourLabel(s.hour)}</span>
-                    <span className="relative block text-xs">
-                      {s.status === "booked" ? "Booked" : s.status === "past" ? "—" : rupees(s.price)}
-                      {s.peak && free && <span className={`ml-1 ${picked ? "text-sun" : "text-saffron-deep"}`}>🔥</span>}
-                    </span>
-                  </motion.button>
+                    <span className={`text-xs font-medium ${on ? "text-white/80" : "text-ink-3"}`}>{c.top}</span>
+                    <span className="text-lg font-semibold leading-tight tabular-nums">{c.bottom}</span>
+                  </button>
                 );
               })}
-          </motion.div>
-        </AnimatePresence>
-        {view && slots.length > 0 && slots.every((s) => s.status !== "free") && <p className="mt-4 text-ink/60">Fully booked on {longDate(date)}. Try another day or court.</p>}
+            </div>
+          </section>
+
+          <section aria-labelledby="slot-h">
+            <h2 id="slot-h" className="section-title mb-3">{courts.length > 1 ? "Pick a court and time" : "Pick a time"}</h2>
+            {courts.length > 1 && (
+              <div role="group" aria-label="Court" className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+                {courts.map((c) => (
+                  <button key={c._id} type="button" aria-pressed={courtId === c._id} onClick={() => setCourtId(c._id)} className="chip min-h-10 shrink-0 px-3.5">
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {court && (
+              <p className="text-sm text-ink-2">
+                {SPORT_META[court.sport].label} · <span className="tabular-nums">{rupees(court.pricePerHour)}</span>/hr ·{" "}
+                <span className="font-medium text-accent-ink">Peak</span> <span className="tabular-nums">{rupees(court.peakPricePerHour)}</span>/hr, {hourLabel(court.peakFrom)}–{hourLabel(court.peakTo)}
+              </p>
+            )}
+            <p className="hint mt-1">Tap a slot to pick it. Tap the next slot to add an hour.</p>
+
+            <div className="mt-4">
+              {loadFailed ? (
+                <ErrorState message="Couldn't load free slots." onRetry={() => setRefresh((x) => x + 1)} />
+              ) : (
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-busy={!view}>
+                  {!view && Array.from({ length: 12 }, (_, i) => <div key={i} className="skeleton h-[3.75rem]" />)}
+                  {view &&
+                    slots.map((s) => (
+                      <SlotButton key={s.hour} s={s} picked={!!selection && s.hour >= selection.start && s.hour < selection.start + selection.hours} onTap={() => tap(s.hour)} />
+                    ))}
+                </div>
+              )}
+              {view && slots.length > 0 && slots.every((s) => s.status !== "free") && (
+                <p className="mt-4 rounded-md bg-subtle px-3 py-2.5 text-sm text-ink-2">Fully booked on {longDate(date)}. Try another day or court.</p>
+              )}
+              {view && (
+                <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-3" aria-label="Slot key">
+                  <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm border border-line-strong bg-surface" />Available</li>
+                  <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-ink" />Selected</li>
+                  <li className="flex items-center gap-1.5"><span className="font-semibold uppercase tracking-wide text-accent-ink">Peak</span>Higher rate</li>
+                  <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-subtle" />Booked or past</li>
+                </ul>
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* summary: inline below the grid on phones (with a fixed action bar), sticky side panel on wider screens */}
+        <aside aria-labelledby="summary-h" className={`panel mt-8 md:sticky md:top-20 md:mt-0 md:flex md:max-h-[max(26rem,calc(100svh-17rem))] md:flex-col ${hasSelection ? "" : "hidden md:flex"}`}>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
+            <h2 id="summary-h" className="section-title">Your booking</h2>
+            {hasSelection && (
+              <button type="button" onClick={() => setSel(null)} aria-label="Clear selection" className="btn-icon -mr-2">
+                <Icon name="x" size={18} />
+              </button>
+            )}
+          </div>
+
+          {!hasSelection || !selection || !court ? (
+            <div className="px-4 py-6 text-center sm:px-5">
+              <span className="mx-auto grid size-10 place-items-center rounded-md bg-subtle text-ink-3"><Icon name="clock" size={20} /></span>
+              <p className="mt-3 text-sm text-ink-2">Pick a free slot to see the total.</p>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-5 px-4 py-4 sm:px-5 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain">
+                <dl className="space-y-3 text-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="text-ink-3">When</dt>
+                    <dd className="text-right font-semibold text-ink">
+                      {longDate(date)}
+                      <br />
+                      <span className="tabular-nums">{rangeLabel(selection.start, selection.hours)}</span>
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-ink-3">Court</dt>
+                    <dd className="text-right text-ink">{court.name}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-ink-3">Duration</dt>
+                    <dd className="flex items-center rounded-md border border-line-strong">
+                      <button type="button" disabled={selection.hours <= 1} onClick={() => setSel({ ...selection, hours: Math.max(1, selection.hours - 1) })} className="grid size-10 place-items-center rounded-l-md text-ink-2 hover:bg-subtle disabled:opacity-40" aria-label="Fewer hours">
+                        <Icon name="minus" size={16} />
+                      </button>
+                      <span className="w-14 text-center font-semibold tabular-nums" aria-live="polite">{selection.hours} hr</span>
+                      <button type="button" disabled={selection.hours >= maxHours} onClick={() => setSel({ ...selection, hours: selection.hours + 1 })} className="grid size-10 place-items-center rounded-r-md text-ink-2 hover:bg-subtle disabled:opacity-40" aria-label="More hours">
+                        <Icon name="plus" size={16} />
+                      </button>
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* split */}
+                <div role="group" aria-labelledby="split-h" className="border-t border-line pt-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <p id="split-h" className="text-sm font-medium text-ink">Split with friends</p>
+                    <button type="button" onClick={() => setFriends((f) => [...f, { name: "", phone: "" }])} className="btn-ghost btn-sm min-h-10">
+                      <Icon name="plus" size={16} />
+                      Add friend
+                    </button>
+                  </div>
+                  {friends.length === 0 && <p className="hint">Add friends to split the cost. We&apos;ll track who has paid you back.</p>}
+                  <div className="space-y-2">
+                    {friends.map((f, i) => (
+                      <div key={i} className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
+                        <input value={f.name} aria-label={`Friend ${i + 1} name`} onChange={(e) => setFriends((all) => all.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} placeholder="Name" className="input min-h-10 text-sm" />
+                        <input value={f.phone} aria-label={`Friend ${i + 1} phone (optional)`} type="tel" inputMode="numeric" onChange={(e) => setFriends((all) => all.map((x, k) => (k === i ? { ...x, phone: e.target.value } : x)))} placeholder="Phone" className="input min-h-10 text-sm" />
+                        <button type="button" onClick={() => setFriends((all) => all.filter((_, k) => k !== i))} className="btn-icon size-10" aria-label={`Remove friend ${i + 1}`}>
+                          <Icon name="x" size={16} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  {people > 1 && (
+                    <p className="mt-3 rounded-md bg-subtle px-3 py-2 text-sm text-ink-2">
+                      <span className="font-semibold tabular-nums text-ink">{rupees(share)} each</span> for {people} people. You pay the venue; {people > 2 ? `${people - 1} friends pay` : "your friend pays"} you back.
+                    </p>
+                  )}
+                </div>
+
+                {/* payment */}
+                <div role="group" aria-labelledby="pay-h" className="border-t border-line pt-4">
+                  <p id="pay-h" className="mb-2 text-sm font-medium text-ink">Payment</p>
+                  <div className="segmented grid w-full grid-cols-2">
+                    {(["online", "venue"] as const).map((m) => (
+                      <button key={m} type="button" aria-pressed={payMode === m} onClick={() => setPayMode(m)} className="min-h-10">
+                        {m === "online" ? "Pay now (UPI)" : "Pay at venue"}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="hint">{payMode === "online" ? "Pay securely now; the slot is confirmed instantly." : "Your slot is held; pay at the counter before you play."}</p>
+                  {!user && <p className="hint">You&apos;ll log in with your phone number first.</p>}
+                </div>
+              </div>
+
+              {/* action: fixed above the tab bar on phones, the panel's footer on wider screens */}
+              <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t border-line bg-surface px-4 py-3 md:static md:z-auto md:shrink-0 md:rounded-b-lg md:bg-subtle/50 md:px-5 md:py-4">
+                {err && (
+                  <p role="alert" className="mb-2 flex items-start gap-1.5 text-sm font-medium text-danger">
+                    <Icon name="alert" size={16} className="mt-0.5" />
+                    {err}
+                  </p>
+                )}
+                <div className="flex items-center gap-3 md:flex-col md:items-stretch">
+                  <div className="min-w-0 flex-1 md:flex md:items-baseline md:justify-between">
+                    <p className="truncate text-xs text-ink-3 md:hidden">
+                      {rangeLabel(selection.start, selection.hours)} · {court.name}
+                    </p>
+                    <p className="hidden text-sm text-ink-2 md:block">Total</p>
+                    <p className="md:text-right">
+                      <span className="block text-xl font-semibold tabular-nums text-ink">{rupees(amount)}</span>
+                      {people > 1 && <span className="block text-xs tabular-nums text-ink-3">your share {rupees(share)}</span>}
+                    </p>
+                  </div>
+                  <button type="button" disabled={phase !== "idle"} onClick={book} className="btn-accent btn-lg shrink-0 md:w-full">
+                    {busy && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-ink/30 border-t-ink" />}
+                    {actionLabel}
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </aside>
       </div>
 
-      {/* sticky summary */}
-      <AnimatePresence>
-        {selection && court && phase !== "done" && (
-          <motion.div initial={{ y: "110%" }} animate={{ y: 0 }} exit={{ y: "110%" }} transition={{ type: "spring", stiffness: 300, damping: 32 }} className="fixed inset-x-0 bottom-0 z-[55] px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-5">
-            <div className="relative mx-auto max-h-[calc(100svh-6rem)] max-w-3xl overflow-y-auto overscroll-contain rounded-3xl bg-ink p-4 text-cream shadow-[0_-12px_50px_-12px_rgba(11,11,15,0.55)] ring-1 ring-white/10 sm:p-5">
-              <button onClick={() => setSel(null)} aria-label="Clear selection" className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/10 text-sm text-cream/70 hover:bg-white/20 hover:text-cream">✕</button>
-              <div className="flex flex-wrap items-center justify-between gap-3 pr-10">
-                <div>
-                  <p className="text-xs text-cream/60">{court.name} · {longDate(date)}</p>
-                  <p className="font-display text-2xl font-bold">{rangeLabel(selection.start, selection.hours)}</p>
-                </div>
-                <div className="flex items-center gap-2 rounded-2xl bg-white/10 p-1">
-                  <button onClick={() => setSel({ ...selection, hours: Math.max(1, selection.hours - 1) })} className="h-9 w-9 rounded-xl text-lg hover:bg-white/10" aria-label="Fewer hours">−</button>
-                  <span className="w-12 text-center text-sm font-semibold">{selection.hours} hr</span>
-                  <button disabled={selection.hours >= maxHours} onClick={() => setSel({ ...selection, hours: selection.hours + 1 })} className="h-9 w-9 rounded-xl text-lg hover:bg-white/10 disabled:opacity-30" aria-label="More hours">+</button>
-                </div>
-                <motion.p key={amount} initial={{ scale: 1.2, color: "#2EE6A6" }} animate={{ scale: 1, color: "#FFF7EC" }} className="font-display text-3xl font-extrabold">
-                  {rupees(amount)}
-                </motion.p>
-              </div>
-
-              {/* split */}
-              <div className="mt-4 border-t border-white/10 pt-3">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-cream/70">Split with friends {people > 1 && <b className="text-mint">· {rupees(share)} each</b>}</span>
-                  <button onClick={() => setFriends((f) => [...f, { name: "", phone: "" }])} className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold hover:bg-white/20">+ Add friend</button>
-                </div>
-                <AnimatePresence initial={false}>
-                  {friends.map((f, i) => (
-                    <motion.div key={i} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                      <div className="mt-2 flex gap-2">
-                        <input value={f.name} onChange={(e) => setFriends((all) => all.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} placeholder="Name" className="w-full rounded-xl bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-cream/40 focus:ring-2 focus:ring-mint" />
-                        <input value={f.phone} inputMode="numeric" onChange={(e) => setFriends((all) => all.map((x, k) => (k === i ? { ...x, phone: e.target.value } : x)))} placeholder="Phone (optional)" className="w-full rounded-xl bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-cream/40 focus:ring-2 focus:ring-mint" />
-                        <button onClick={() => setFriends((all) => all.filter((_, k) => k !== i))} className="rounded-xl px-2 text-cream/50 hover:text-cream" aria-label="Remove friend">✕</button>
-                      </div>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <div className="flex rounded-2xl bg-white/10 p-1 text-sm font-semibold">
-                  {(["online", "venue"] as const).map((m) => (
-                    <button key={m} onClick={() => setPayMode(m)} className="relative rounded-xl px-3 py-2">
-                      {payMode === m && <motion.span layoutId="paymode" className="absolute inset-0 rounded-xl bg-cream" />}
-                      <span className={`relative ${payMode === m ? "text-ink" : "text-cream/70"}`}>{m === "online" ? "⚡ Pay now (UPI)" : "🏟️ Pay at venue"}</span>
-                    </button>
-                  ))}
-                </div>
-                <motion.button whileTap={{ scale: 0.97 }} disabled={phase !== "idle"} onClick={book} className="ml-auto min-w-40 flex-1 rounded-2xl bg-gradient-to-r from-saffron to-chili px-5 py-3.5 font-semibold text-white disabled:opacity-70 sm:flex-none">
-                  {phase === "creating" ? "Holding your slot…" : phase === "paying" ? "Processing payment…" : payMode === "online" ? `Pay ${rupees(amount)}` : "Reserve slot"}
-                </motion.button>
-              </div>
-              {people > 1 && <p className="mt-2 text-xs text-cream/60">You pay the venue; {people - 1} friend{people > 2 ? "s" : ""} pay you back {rupees(share)} each. We&apos;ll track who has paid.</p>}
-              {!user && <p className="mt-2 text-xs text-cream/50">You&apos;ll log in with your phone number first.</p>}
-              {err && <p className="mt-2 text-sm font-medium text-chili-deep">{err}</p>}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* success */}
+      {/* confirmation */}
       <AnimatePresence>
         {phase === "done" && done && (
           <>
             <ModalEffects onClose={() => setPhase("idle")} />
-            <motion.div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setPhase("idle")} />
-            <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.8, opacity: 0 }} transition={{ type: "spring", stiffness: 260, damping: 20 }} className="fixed inset-x-4 top-1/2 z-[71] mx-auto max-w-sm -translate-y-1/2 overflow-hidden rounded-3xl bg-white p-7 text-center shadow-2xl">
-              <Burst />
-              <motion.div initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 12, delay: 0.1 }} className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-mint text-4xl">
-                ✓
-              </motion.div>
-              <p className="mt-4 font-display text-3xl font-extrabold">You&apos;re booked!</p>
-              <p className="mt-1 text-ink/60">{done.label}</p>
-              <p className="mt-1 text-sm text-ink/60">{venue.name} · {rupees(done.amount)}</p>
-              {done.share < done.amount && (
-                <a href={whatsappShare(`Booked ${done.label} at ${venue.name} 🏟️ Your share is ${rupees(done.share)}. Send it to me on UPI 🙏`)} target="_blank" rel="noreferrer" className="mt-4 block rounded-2xl bg-[#25D366] py-3 font-semibold text-ink">
-                  Ask friends for their share on WhatsApp
-                </a>
-              )}
-              <Link href="/bookings" className="btn-primary mt-3 block">View my bookings</Link>
-              <button onClick={() => setPhase("idle")} className="mt-2 text-sm text-ink/60 underline">Book another slot</button>
+            <motion.div className="fixed inset-0 z-[70] bg-ink/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} onClick={() => setPhase("idle")} />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="booked-h"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 24 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="fixed inset-x-0 bottom-0 z-[71] rounded-t-xl bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-6 shadow-pop sm:inset-x-4 sm:bottom-auto sm:top-1/2 sm:mx-auto sm:max-w-sm sm:-translate-y-1/2 sm:rounded-xl sm:pb-6"
+            >
+              <span className="grid size-12 place-items-center rounded-full bg-success-soft text-success">
+                <Icon name="check" size={24} strokeWidth={2.25} />
+              </span>
+              <h2 id="booked-h" className="mt-4 text-xl font-semibold text-ink">You&apos;re booked!</h2>
+              <p className="mt-1 text-ink-2">{venue.name}</p>
+              <dl className="mt-4 divide-y divide-line rounded-md border border-line text-sm">
+                <div className="flex justify-between gap-3 px-3 py-2.5">
+                  <dt className="text-ink-3">Slot</dt>
+                  <dd className="text-right font-medium text-ink">{done.label}</dd>
+                </div>
+                <div className="flex justify-between gap-3 px-3 py-2.5">
+                  <dt className="text-ink-3">{done.mode === "online" ? "Paid online" : "Pay at venue"}</dt>
+                  <dd className="font-semibold tabular-nums text-ink">{rupees(done.amount)}</dd>
+                </div>
+                {done.share < done.amount && (
+                  <div className="flex justify-between gap-3 px-3 py-2.5">
+                    <dt className="text-ink-3">Each friend owes you</dt>
+                    <dd className="font-semibold tabular-nums text-ink">{rupees(done.share)}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="mt-5 space-y-2">
+                {done.share < done.amount && (
+                  <a href={whatsappShare(`Booked ${done.label} at ${venue.name} 🏟️ Your share is ${rupees(done.share)}. Send it to me on UPI 🙏`)} target="_blank" rel="noreferrer" className="btn-secondary w-full">
+                    <WhatsAppIcon size={18} className="text-[#128C7E]" />
+                    Ask friends for their share
+                  </a>
+                )}
+                <Link href="/bookings" ref={focusOnMount} className="btn-primary w-full">View my bookings</Link>
+                <button type="button" onClick={() => setPhase("idle")} className="btn-ghost w-full">Book another slot</button>
+              </div>
             </motion.div>
           </>
         )}

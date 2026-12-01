@@ -10,10 +10,10 @@ import { compact } from "@/lib/format";
 import type { Creator } from "@/lib/social";
 import { toast } from "@/components/ui/Toast";
 import { ModalEffects } from "@/components/ui/overlay";
-
+import { Icon } from "@/components/ui/Icon";
+import { EmptyState, ErrorState, PageHeader } from "@/components/ui/Primitives";
 
 const NICHES = ["all", "food", "cafes", "desserts", "fitness", "running", "rides", "travel"];
-const gradients = ["from-saffron to-chili", "from-sky to-[#7209b7]", "from-mint to-sky", "from-sun to-saffron", "from-chili to-[#7209b7]"];
 
 function HireSheet({ creator, onClose }: { creator: Creator; onClose: () => void }) {
   const [biz, setBiz] = useState<Business[]>([]);
@@ -33,49 +33,146 @@ function HireSheet({ creator, onClose }: { creator: Creator; onClose: () => void
   return (
     <>
       <ModalEffects onClose={onClose} />
-      <motion.div className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-      <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 300, damping: 32 }} className="fixed inset-x-0 bottom-0 z-[81] mx-auto max-w-md rounded-t-3xl bg-cream p-6 pb-10 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl">
-        {state === "done" ? (
-          <div className="py-6 text-center">
-            <motion.p initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring" }} className="text-6xl">📣</motion.p>
-            <p className="mt-3 font-display text-2xl font-bold">Request sent to @{creator.handle}</p>
-            <p className="mt-1 text-sm text-ink/60">When they accept, a tracked deal goes live so you can see exactly how many customers their post brings.</p>
-            <button onClick={onClose} className="btn-primary mt-5 w-full">Done</button>
-          </div>
-        ) : (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setState("busy");
-              setErr(null);
-              try {
-                await api("/api/campaigns", { body: { businessId, creatorId: creator._id, brief, budget } });
-                setState("done");
-                toast.success(`Request sent to @${creator.handle}`, { emoji: "📸" });
-              } catch (x) {
-                setErr((x as ApiError).message);
-                setState("idle");
-              }
-            }}
-          >
-            <h2 className="font-display text-2xl font-bold">Hire @{creator.handle}</h2>
-            <p className="text-sm text-ink/60">Usually ₹{creator.ratePerPost.toLocaleString("en-IN")} per post</p>
-            <select aria-label="Business to promote" value={businessId} onChange={(e) => setBusinessId(e.target.value)} className="mt-4 w-full rounded-2xl border-2 border-ink/10 bg-white px-4 py-3 outline-none">
-              {biz.map((b) => (
-                <option key={b._id} value={b._id}>{b.name}</option>
-              ))}
-            </select>
-            <textarea required minLength={10} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="What should they post? e.g. A reel of our new waffles on opening weekend" className="mt-3 h-28 w-full rounded-2xl border-2 border-ink/10 bg-white px-4 py-3 outline-none focus:border-saffron" />
-            <label className="mt-3 flex items-center gap-2 rounded-2xl border-2 border-ink/10 bg-white px-4 py-3 focus-within:border-saffron">
-              <span className="text-ink/60">₹</span>
-              <input type="number" min={100} value={budget} onChange={(e) => setBudget(Number(e.target.value))} className="w-full bg-transparent outline-none" />
-            </label>
-            <button disabled={state === "busy" || !businessId} className="btn-primary mt-4 w-full">{state === "busy" ? "Sending…" : "Send request"}</button>
-            {err && <p className="mt-2 text-sm text-chili-deep">{err}</p>}
-          </form>
-        )}
-      </motion.div>
+      <motion.div className="fixed inset-0 z-[80] bg-ink/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} onClick={onClose} />
+      <div className="pointer-events-none fixed inset-0 z-[81] flex items-end justify-center sm:items-center sm:p-4">
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="hire-title"
+          initial={{ y: "100%", opacity: 0.6 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: "100%", opacity: 0 }}
+          transition={{ type: "spring", stiffness: 380, damping: 38 }}
+          className="pointer-events-auto max-h-[92svh] w-full overflow-y-auto rounded-t-xl bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-pop sm:max-w-md sm:rounded-xl sm:pb-5"
+        >
+          {state === "done" ? (
+            <div className="py-6 text-center" role="status">
+              <span className="mx-auto grid size-12 place-items-center rounded-lg bg-success-soft text-success">
+                <Icon name="check" size={24} />
+              </span>
+              <h2 id="hire-title" className="mt-4 text-xl font-semibold text-ink">
+                Request sent to @{creator.handle}
+              </h2>
+              <p className="mt-1 text-sm text-ink-2">When they accept, a tracked deal goes live so you can see exactly how many customers their post brings.</p>
+              <button onClick={onClose} className="btn-primary mt-6 w-full">
+                Done
+              </button>
+            </div>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setState("busy");
+                setErr(null);
+                try {
+                  await api("/api/campaigns", { body: { businessId, creatorId: creator._id, brief, budget } });
+                  setState("done");
+                  toast.success(`Request sent to @${creator.handle}`, { emoji: "📸" });
+                } catch (x) {
+                  setErr((x as ApiError).message);
+                  setState("idle");
+                }
+              }}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 id="hire-title" className="text-lg font-semibold text-ink">
+                    Hire @{creator.handle}
+                  </h2>
+                  <p className="text-sm text-ink-3">Usually ₹{creator.ratePerPost.toLocaleString("en-IN")} per post</p>
+                </div>
+                <button type="button" onClick={onClose} className="btn-icon -mr-2 -mt-1 shrink-0" aria-label="Close">
+                  <Icon name="x" />
+                </button>
+              </div>
+              <div className="mt-5 space-y-4">
+                <div>
+                  <label htmlFor="hire-biz" className="label">
+                    Business to promote
+                  </label>
+                  <select id="hire-biz" value={businessId} onChange={(e) => setBusinessId(e.target.value)} className="input">
+                    {biz.map((b) => (
+                      <option key={b._id} value={b._id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="hire-brief" className="label">
+                    Brief
+                  </label>
+                  <textarea id="hire-brief" required minLength={10} rows={4} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="What should they post? e.g. A reel of our new waffles on opening weekend" className="input" />
+                </div>
+                <div>
+                  <label htmlFor="hire-budget" className="label">
+                    Budget (₹)
+                  </label>
+                  <input id="hire-budget" type="number" min={100} inputMode="numeric" value={budget} onChange={(e) => setBudget(Number(e.target.value))} className="input tabular-nums" />
+                </div>
+              </div>
+              {err && (
+                <p role="alert" className="field-error">
+                  {err}
+                </p>
+              )}
+              <button disabled={state === "busy" || !businessId} className="btn-primary btn-lg mt-5 w-full">
+                {state === "busy" ? "Sending…" : "Send request"}
+              </button>
+            </form>
+          )}
+        </motion.div>
+      </div>
     </>
+  );
+}
+
+function CreatorCard({ c, onHire }: { c: Creator; onHire: () => void }) {
+  return (
+    <li className="panel flex flex-col p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-md bg-subtle text-2xl">
+          {c.emoji}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold leading-snug text-ink">{c.name}</h2>
+          <p className="text-sm text-ink-3 [overflow-wrap:anywhere]">
+            @{c.handle}
+            {c.area && ` · ${c.area}`}
+          </p>
+        </div>
+        <span className="badge shrink-0 capitalize">{c.platform}</span>
+      </div>
+      {c.bio && <p className="mt-3 line-clamp-2 text-sm text-ink-2">{c.bio}</p>}
+      {c.niches.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Niches">
+          {c.niches.map((n) => (
+            <li key={n} className="badge">
+              #{n}
+            </li>
+          ))}
+        </ul>
+      )}
+      <dl className="mt-4 grid grid-cols-3 divide-x divide-line rounded-md border border-line">
+        <div className="px-3 py-2">
+          <dt className="text-xs text-ink-3">Followers</dt>
+          <dd className="font-semibold tabular-nums text-ink">{compact(c.followers)}</dd>
+        </div>
+        <div className="px-3 py-2">
+          <dt className="text-xs text-ink-3">Per post</dt>
+          <dd className="font-semibold tabular-nums text-ink">₹{compact(c.ratePerPost)}</dd>
+        </div>
+        <div className="px-3 py-2">
+          <dt className="text-xs text-ink-3">Campaigns</dt>
+          <dd className="font-semibold tabular-nums text-ink">{c.completed}</dd>
+        </div>
+      </dl>
+      <div className="mt-auto pt-4">
+        <button type="button" onClick={onHire} className="btn-secondary w-full">
+          Hire for a campaign
+        </button>
+      </div>
+    </li>
   );
 }
 
@@ -84,73 +181,92 @@ export default function Creators() {
   const { city } = useCity();
   const [niche, setNiche] = useState("all");
   const [items, setItems] = useState<Creator[] | null>(null);
+  const [err, setErr] = useState(false);
+  const [tick, setTick] = useState(0);
   const [hire, setHire] = useState<Creator | null>(null);
   const isBiz = user?.role === "merchant" || user?.role === "admin";
 
   useEffect(() => {
     api<{ items: Creator[] }>(`/api/creators?city=${city.slug}${niche !== "all" ? `&niche=${niche}` : ""}`, { auth: false })
-      .then((r) => setItems(r.items))
-      .catch(() => setItems([]));
-  }, [niche, city.slug]);
+      .then((r) => {
+        setErr(false);
+        setItems(r.items);
+      })
+      .catch(() => setErr(true));
+  }, [niche, city.slug, tick]);
+
+  const pick = (n: string) => {
+    if (n === niche) return;
+    setItems(null);
+    setNiche(n);
+  };
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 pt-28">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-widest text-saffron-deep">Creator marketplace</p>
-          <h1 className="mt-1 max-w-2xl font-display text-5xl font-extrabold tracking-tight sm:text-6xl">Local voices people actually follow.</h1>
-          <p className="mt-2 max-w-xl text-ink/60">Hire {city.name}&apos;s food bloggers, runners and riders. Every campaign comes with its own tracked deal, so you see the footfall, not just the likes.</p>
+    <main className="page">
+      <PageHeader
+        eyebrow="Creator marketplace"
+        title="Hire local creators"
+        description={`${city.name}'s food bloggers, runners and riders. Every campaign comes with its own tracked deal, so you see the footfall, not just the likes.`}
+        actions={
+          <Link href="/creator" className="btn-secondary">
+            Become a creator <Icon name="arrowRight" size={16} />
+          </Link>
+        }
+      />
+
+      <div className="no-scrollbar -mx-4 mt-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div role="group" aria-label="Filter by niche" className="flex w-max gap-2">
+          {NICHES.map((n) => (
+            <button key={n} type="button" aria-pressed={niche === n} onClick={() => pick(n)} className="chip min-h-10 capitalize sm:min-h-8">
+              {n}
+            </button>
+          ))}
         </div>
-        <Link href="/creator" className="rounded-2xl bg-ink px-5 py-3 font-semibold text-cream">Become a creator →</Link>
       </div>
 
-      <div className="no-scrollbar mt-8 flex gap-2 overflow-x-auto pb-2">
-        {NICHES.map((n) => (
-          <button key={n} onClick={() => setNiche(n)} className="relative shrink-0 rounded-full px-4 py-2 text-sm font-semibold capitalize">
-            {niche === n && <motion.span layoutId="niche" className="absolute inset-0 rounded-full bg-ink" />}
-            <span className={`relative ${niche === n ? "text-cream" : "text-ink/60"}`}>{n}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {items?.length === 0 && <p className="text-ink/60">No creators here yet.</p>}
-        {items?.map((c, i) => (
-          <motion.div
-            key={c._id}
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.06, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            whileHover={{ y: -6 }}
-            className="group overflow-hidden rounded-3xl bg-white shadow-[0_20px_50px_-30px_rgba(0,0,0,0.35)]"
-          >
-            <div className={`relative h-28 bg-gradient-to-br ${gradients[i % gradients.length]}`}>
-              <div className="absolute -bottom-8 left-5 grid h-16 w-16 place-items-center rounded-2xl bg-white text-3xl shadow-lg transition-transform duration-500 group-hover:rotate-6">{c.emoji}</div>
-              <span className="absolute right-4 top-4 rounded-full bg-white/25 px-2.5 py-1 text-xs font-semibold capitalize text-white backdrop-blur">{c.platform}</span>
-            </div>
-            <div className="p-5 pt-10">
-              <p className="font-display text-xl font-bold">{c.name}</p>
-              <p className="text-sm text-ink/60">@{c.handle} · {c.area}</p>
-              <p className="mt-2 line-clamp-2 text-sm text-ink/70">{c.bio}</p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {c.niches.map((n) => (
-                  <span key={n} className="chip">#{n}</span>
-                ))}
-              </div>
-              <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl bg-cream py-2"><p className="font-display font-bold">{compact(c.followers)}</p><p className="text-[10px] text-ink/60">followers</p></div>
-                <div className="rounded-xl bg-cream py-2"><p className="font-display font-bold">₹{compact(c.ratePerPost)}</p><p className="text-[10px] text-ink/60">per post</p></div>
-                <div className="rounded-xl bg-cream py-2"><p className="font-display font-bold">{c.completed}</p><p className="text-[10px] text-ink/60">campaigns</p></div>
-              </div>
-              <button
-                onClick={() => (user ? (isBiz ? setHire(c) : toast.info("Business accounts only", { description: "Log in with a business account to hire creators." })) : withLogin())}
-                className="btn-primary mt-4 w-full"
-              >
-                Hire for a campaign
-              </button>
-            </div>
-          </motion.div>
-        ))}
+      <div className="mt-6">
+        {err ? (
+          <ErrorState message="Couldn't load creators." onRetry={() => setTick((x) => x + 1)} />
+        ) : !items ? (
+          <ul aria-hidden className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className="panel space-y-3 p-5">
+                <div className="flex gap-3">
+                  <span className="skeleton size-12" />
+                  <span className="flex-1 space-y-2">
+                    <span className="skeleton block h-4 w-2/3" />
+                    <span className="skeleton block h-3 w-1/2" />
+                  </span>
+                </div>
+                <span className="skeleton block h-10" />
+                <span className="skeleton block h-14" />
+              </li>
+            ))}
+          </ul>
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon="camera"
+            title="No creators here yet"
+            body={niche === "all" ? `Nobody in ${city.name} has listed yet. Know a local creator? Send them to the creator studio.` : `No ${niche} creators yet. Try another niche.`}
+            action={
+              niche === "all" ? (
+                <Link href="/creator" className="btn-secondary">
+                  Open creator studio
+                </Link>
+              ) : (
+                <button type="button" onClick={() => pick("all")} className="btn-secondary">
+                  Show all niches
+                </button>
+              )
+            }
+          />
+        ) : (
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((c) => (
+              <CreatorCard key={c._id} c={c} onHire={() => (user ? (isBiz ? setHire(c) : toast.info("Business accounts only", { description: "Log in with a business account to hire creators." })) : withLogin())} />
+            ))}
+          </ul>
+        )}
       </div>
       <AnimatePresence>{hire && <HireSheet creator={hire} onClose={() => setHire(null)} />}</AnimatePresence>
     </main>
