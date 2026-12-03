@@ -18,7 +18,7 @@ type Stats = { live: number; businesses: number; deals: number; events: number; 
 
 const HERO = {
   en: {
-    eyebrow: (n: number) => (n > 0 ? `${n} food truck${n > 1 ? "s" : ""} parked in ${BRAND.city} right now` : `Live in ${BRAND.city}`),
+    eyebrow: (n: number) => (n > 0 ? `${BRAND.name} ${BRAND.city} · ${n} food truck${n > 1 ? "s" : ""} parked right now` : `${BRAND.name} ${BRAND.city} · the city, live`),
     title: "Your city, live.",
     pitch: "Food trucks parked tonight, shops opening this week, turfs to book and games to join. Everything happening at the corner, on your phone.",
     primary: "See what's on tonight",
@@ -26,7 +26,7 @@ const HERO = {
     hint: "Scroll: tonight is dropping in",
   },
   hi: {
-    eyebrow: (n: number) => (n > 0 ? `${BRAND.city} में अभी ${n} फ़ूड ट्रक लगे हैं` : `${BRAND.city} में लाइव`),
+    eyebrow: (n: number) => (n > 0 ? `नुक्कड़ बरेली · अभी ${n} फ़ूड ट्रक लगे हैं` : `नुक्कड़ बरेली · शहर, लाइव`),
     title: "आपका शहर, लाइव।",
     pitch: "आज रात कहाँ फ़ूड ट्रक लगे हैं, इस हफ़्ते कौन-सी दुकानें खुल रही हैं, टर्फ़ बुकिंग और गेम्स। नुक्कड़ की हर बात, आपके फ़ोन पर।",
     primary: "आज रात क्या है, देखें",
@@ -78,6 +78,7 @@ function StreetHero({ stats }: { stats: Stats | null | undefined }) {
             {c.eyebrow(stats?.live ?? 0)}
           </p>
           <h1 id="hero-title" className="mt-2 max-w-xl font-display text-[clamp(2.25rem,6vw,4rem)] leading-[1] text-ink">
+            <span className="sr-only">{BRAND.name} {BRAND.city}: </span>
             {c.title}
           </h1>
           <p className="mt-3 max-w-md text-ink-2 sm:text-lg">{c.pitch}</p>

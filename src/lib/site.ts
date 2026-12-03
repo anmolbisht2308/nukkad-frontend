@@ -2,7 +2,8 @@ import { BRAND } from "./brand";
 
 /** Public address of the web app, used for canonical links, the sitemap and share previews. */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://nukkad.anmolbisht.com").replace(/\/$/, "");
-export const SITE_TITLE = `${BRAND.name}: food trucks, deals, turf booking & events in ${BRAND.city}`;
+// Brand + city first: people search "nukkad bareilly", and several local shops share the name.
+export const SITE_TITLE = `${BRAND.name} ${BRAND.city}: food trucks, deals, turf booking & events`;
 export const SITE_DESCRIPTION =
   `What's on in ${BRAND.city} right now: food trucks parked tonight, new shops opening, QR deals, turf and court booking, tournaments and events. Free, in English and Hindi.`;
 
