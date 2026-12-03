@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
@@ -166,11 +166,8 @@ export function Header() {
   const { user, withLogin } = useAuth();
   const unread = useUnread(!!user, path);
   const { lang, setLang, t } = useLang();
-  const { scrollY } = useScroll();
-  const [pastHero, setPastHero] = useState(false);
-  useMotionValueEvent(scrollY, "change", (y) => setPastHero(y > window.innerHeight * 0.7));
-  // transparent over the dark landing hero, solid everywhere else
-  const dark = path === "/" && !pastHero;
+  // every page, landing included, now sits on the light paper background
+  const dark = false;
   const iconBtn = dark ? "text-white/85 hover:bg-white/10 hover:text-white" : "text-ink-2 hover:bg-subtle hover:text-ink";
 
   return (
@@ -180,8 +177,8 @@ export function Header() {
       >
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-1 sm:gap-3">
-            <Link href="/" aria-label={`${BRAND.name} home`} className="flex shrink-0 items-center gap-2 rounded-md pr-1 font-display text-lg font-bold tracking-tight">
-              <span className="grid size-7 place-items-center rounded-md bg-accent text-[15px] font-bold text-ink">न</span>
+            <Link href="/" aria-label={`${BRAND.name} home`} className="flex shrink-0 items-center gap-2 rounded-md pr-1 font-display text-xl tracking-normal">
+              <span className="grid size-8 place-items-center rounded-md bg-accent pb-0.5 font-display text-[20px] leading-none text-ink">न</span>
               <span className="hidden sm:inline">{BRAND.name}</span>
             </Link>
             <CityPicker dark={dark} />

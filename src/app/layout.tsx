@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Bricolage_Grotesque, Mukta, Plus_Jakarta_Sans } from "next/font/google";
+import { Mukta, Plus_Jakarta_Sans, Rozha_One } from "next/font/google";
 import { AuthProvider } from "@/components/Auth";
 import { Header } from "@/components/Header";
 import { CouponProvider } from "@/components/ui/Coupon";
@@ -11,8 +11,9 @@ import { BRAND } from "@/lib/brand";
 import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-// variable fonts: one file each covers every weight we use
-const display = Bricolage_Grotesque({ variable: "--nf-display", subsets: ["latin"], display: "swap", adjustFontFallback: true });
+// Rozha One: a high-contrast poster face from an Indian type foundry, with Latin and Devanagari drawn together,
+// the voice of hand-painted shop signs. Used only for titles and the landing poster type.
+const display = Rozha_One({ variable: "--nf-display", subsets: ["latin", "devanagari"], weight: "400", display: "swap" });
 const body = Plus_Jakarta_Sans({ variable: "--nf-body", subsets: ["latin"], display: "swap" });
 // Hindi glyphs only: never preloaded, the browser fetches it the first time Devanagari text appears
 const deva = Mukta({ variable: "--nf-deva", subsets: ["devanagari"], weight: ["400", "600", "700"], display: "swap", preload: false });

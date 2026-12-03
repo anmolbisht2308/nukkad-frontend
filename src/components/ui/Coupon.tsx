@@ -72,7 +72,7 @@ function CouponDialog({ c, onClose }: { c: Shown; onClose: () => void }) {
             <BizAvatar b={c.business} size={40} />
             <div className="min-w-0 flex-1">
               <p className="text-sm text-ink-2">{c.business.name}</p>
-              <h2 id={`${id}-title`} className="text-lg font-semibold leading-snug tracking-tight">
+              <h2 id={`${id}-title`} className="font-display text-2xl leading-[1.1]">
                 {c.title}
               </h2>
             </div>
@@ -82,17 +82,19 @@ function CouponDialog({ c, onClose }: { c: Shown; onClose: () => void }) {
           </div>
 
           {/* the code is the point of this screen: big, high contrast, scannable */}
-          <div className="mt-5 flex flex-col items-center rounded-lg border border-line px-4 pb-5 pt-5">
-            <div className="rounded-md bg-white p-2">
+          {/* drawn as a real ticket stub: notched sides, perforation between the QR and the code */}
+          <div className="ticket mt-5 flex flex-col items-center bg-[#f2b705] px-4 pb-5 pt-5 [--cut:calc(100%-6.6rem)]">
+            <div className="rounded-md bg-white p-2 ring-2 ring-ink">
               <QRCodeSVG value={`NUKKAD:${c.code}`} size={176} level="M" fgColor="#17140f" bgColor="#ffffff" title={`QR code for coupon ${c.code}`} />
             </div>
-            <p className="mt-4 text-xs font-medium text-ink-3">Coupon code</p>
+            <span aria-hidden className="ticket-cut mt-5 w-full" />
+            <p className="mt-3 text-xs font-bold uppercase tracking-widest text-ink">Coupon code</p>
             <p className="mt-0.5 select-all break-all text-center font-mono text-4xl font-bold tracking-[0.18em] text-ink">
               {c.code}
             </p>
             {c.endsAt && (
-              <p className={`mt-3 inline-flex items-center gap-1.5 text-sm ${expired ? "font-medium text-danger" : "text-ink-2"}`}>
-                <Icon name="clock" size={15} className={expired ? "" : "text-ink-3"} />
+              <p className={`mt-3 inline-flex items-center gap-1.5 text-sm ${expired ? "font-semibold text-danger" : "font-medium text-ink"}`}>
+                <Icon name="clock" size={15} />
                 {expired ? "This deal has ended" : `Valid until ${validUntil(c.endsAt)}`}
               </p>
             )}

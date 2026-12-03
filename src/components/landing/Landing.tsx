@@ -1,276 +1,292 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, type Feed } from "@/lib/api";
+import { motion, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { api, ApiError, type Business, type Deal, type Feed } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
 import { useLang } from "@/components/Lang";
-import { Icon, type IconName } from "@/components/ui/Icon";
-import { ErrorState } from "@/components/ui/Primitives";
+import { Icon } from "@/components/ui/Icon";
+import { LiveStrip, liveLines } from "@/components/ui/LiveStrip";
+import { CricketBall, CricketSet, Jalebi, Kulhad, Momos, Peg, STREET, StringLights, Thela, TicketArt } from "@/components/ui/Illustrations";
 
-import { DeferredCity } from "./DeferredCity";
+/* The landing page is the street corner itself: a thela fills up with tonight's city as you scroll,
+   a live strip runs what's happening, deals hang on a line, and each part of the app gets its own
+   full-colour chapter. Everything is flat, hand-drawn and data-backed; no stock gradients. */
 
 type Stats = { live: number; businesses: number; deals: number; events: number; waitlist: number };
-type Item = { emoji: string; text: string; meta: string; href: string; live?: boolean };
 
-/* Hero copy in both languages (the rest of the page is English for now). */
 const HERO = {
   en: {
-    live: (n: number) => `${n} food truck${n > 1 ? "s" : ""} live in ${BRAND.city} right now`,
-    idle: `Live in ${BRAND.city}`,
-    title: BRAND.tagline,
-    pitch: BRAND.pitch,
+    eyebrow: (n: number) => (n > 0 ? `${n} food truck${n > 1 ? "s" : ""} parked in ${BRAND.city} right now` : `Live in ${BRAND.city}`),
+    title: "Your city, live.",
+    pitch: "Food trucks parked tonight, shops opening this week, turfs to book and games to join. Everything happening at the corner, on your phone.",
     primary: "See what's on tonight",
     secondary: "List your business",
+    hint: "Scroll: tonight is dropping in",
   },
   hi: {
-    live: (n: number) => `${BRAND.city} में अभी ${n} फ़ूड ट्रक लाइव`,
-    idle: `${BRAND.city} में लाइव`,
+    eyebrow: (n: number) => (n > 0 ? `${BRAND.city} में अभी ${n} फ़ूड ट्रक लगे हैं` : `${BRAND.city} में लाइव`),
     title: "आपका शहर, लाइव।",
-    pitch: "आज रात कहाँ फ़ूड ट्रक लगे हैं, इस हफ़्ते कौन-सी दुकानें खुल रही हैं, रन क्लब, राइड्स और गेम्स, सब एक मैप पर।",
+    pitch: "आज रात कहाँ फ़ूड ट्रक लगे हैं, इस हफ़्ते कौन-सी दुकानें खुल रही हैं, टर्फ़ बुकिंग और गेम्स। नुक्कड़ की हर बात, आपके फ़ोन पर।",
     primary: "आज रात क्या है, देखें",
     secondary: "अपना बिज़नेस जोड़ें",
+    hint: "स्क्रॉल करें",
   },
 };
 
-/* ───────── Hero: the night city, one line, two actions ───────── */
+/* ───────── 1. Hero: the thela fills up as you scroll ───────── */
 
-function Hero({ stats }: { stats: Stats | null | undefined }) {
+/* Where each thing lands, as % of the thela box (360×300; the counter top is at 58%). */
+const DROPS: { key: string; el: ReactNode; left: number; width: number; bottom: number; spin: number; range: [number, number] }[] = [
+  { key: "momos", el: <Momos className="h-auto w-full" />, left: 14, width: 30, bottom: 41, spin: -14, range: [0.04, 0.32] },
+  { key: "jalebi", el: <Jalebi className="h-auto w-full" />, left: 43, width: 14, bottom: 41.5, spin: 120, range: [0.14, 0.42] },
+  { key: "kulhad", el: <Kulhad className="h-auto w-full" />, left: 57, width: 12, bottom: 41.5, spin: 18, range: [0.24, 0.52] },
+  { key: "ball", el: <CricketBall className="h-auto w-full" />, left: 70, width: 10, bottom: 41.5, spin: 260, range: [0.34, 0.62] },
+  { key: "ticket", el: <TicketArt className="h-auto w-full" />, left: 62, width: 26, bottom: 64, spin: -30, range: [0.44, 0.74] },
+];
+
+function Drop({ p, d }: { p: MotionValue<number>; d: (typeof DROPS)[number] }) {
+  const y = useTransform(p, [d.range[0], d.range[1]], ["-115svh", "0svh"]);
+  const rotate = useTransform(p, [d.range[0], d.range[1]], [d.spin, d.key === "ticket" ? 8 : 0]);
+  const opacity = useTransform(p, [d.range[0], d.range[0] + 0.04], [0, 1]);
+  return (
+    <motion.div style={{ y, rotate, opacity, left: `${d.left}%`, width: `${d.width}%`, bottom: `${d.bottom}%` }} className="absolute will-change-transform">
+      {d.el}
+    </motion.div>
+  );
+}
+
+function StreetHero({ stats }: { stats: Stats | null | undefined }) {
   const { lang } = useLang();
   const c = HERO[lang];
-  const title = c.title.split(" ");
-  const last = title.pop();
+  const reduce = useReducedMotion();
+  const ref = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
+  const p = useSpring(scrollYProgress, { stiffness: 140, damping: 26, mass: 0.4 });
+  const hint = useTransform(p, [0, 0.08], [1, 0]);
+  const settled = useTransform(p, [0, 1], [1, 1]);
+  const done = reduce ? settled : p; // reduced motion: everything already in the thela
+
   return (
-    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-ink text-white">
-      <div className="absolute inset-0 -z-10">
-        <DeferredCity />
-        {/* legibility scrims over the city, not decoration */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-ink/55 via-ink/10 to-ink" />
-        <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-ink/85 via-ink/40 to-transparent sm:block" />
+    <section ref={ref} aria-labelledby="hero-title" className={`relative ${reduce ? "" : "h-[230svh]"}`}>
+      <div className={`${reduce ? "" : "sticky top-0"} flex min-h-[38rem] flex-col overflow-hidden ${reduce ? "" : "h-[100svh]"}`}>
+        {/* copy + actions */}
+        <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pt-[calc(3.5rem+env(safe-area-inset-top)+1.25rem)] sm:px-6 md:pt-24 lg:px-8">
+          <p className="inline-flex items-center gap-2 text-sm font-medium text-ink-2">
+            <span className="live-dot" />
+            {c.eyebrow(stats?.live ?? 0)}
+          </p>
+          <h1 id="hero-title" className="mt-2 max-w-xl font-display text-[clamp(2.25rem,6vw,4rem)] leading-[1] text-ink">
+            {c.title}
+          </h1>
+          <p className="mt-3 max-w-md text-ink-2 sm:text-lg">{c.pitch}</p>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            <Link href="/pulse" className="btn-primary btn-lg">
+              {c.primary}
+              <Icon name="arrowRight" size={18} />
+            </Link>
+            <Link href="/list" className="btn-secondary btn-lg">
+              {c.secondary}
+            </Link>
+          </div>
+        </div>
+
+        {/* the poster: a huge wordmark with the thela standing in front of it */}
+        <div className="relative mx-auto mt-auto w-full max-w-6xl flex-1 px-4 sm:px-6 lg:px-8">
+          <p aria-hidden className="pointer-events-none absolute inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom)+12%)] select-none text-center font-display leading-[0.8] text-ink/[0.07] md:bottom-[10%]" style={{ fontSize: "clamp(6.5rem, 27vw, 25rem)" }}>
+            nukkad
+          </p>
+          <div className="absolute bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-1/2 w-[min(84vw,38rem,52svh)] -translate-x-1/2 md:bottom-[3%] md:w-[min(84vw,38rem,58svh)]">
+            <div className="relative">
+              <Thela className="relative h-auto w-full" />
+              {DROPS.map((d) => (
+                <Drop key={d.key} p={done} d={d} />
+              ))}
+            </div>
+          </div>
+          {!reduce && (
+            <motion.p style={{ opacity: hint }} className="absolute bottom-3 right-4 hidden items-center gap-1.5 text-sm text-ink-3 sm:flex">
+              {c.hint}
+              <Icon name="chevronDown" size={16} />
+            </motion.p>
+          )}
+        </div>
       </div>
-      <div className="fold-left mx-auto flex min-h-[max(34rem,88svh)] max-w-6xl flex-col justify-end px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+2rem)] pt-[calc(3.5rem+env(safe-area-inset-top)+2rem)] sm:min-h-[max(36rem,80svh)] sm:justify-center sm:px-6 sm:pb-16 lg:px-8">
-        <p className="inline-flex w-fit items-center gap-2 rounded-md border border-white/15 bg-ink/50 px-2.5 py-1 text-sm font-medium text-white/90 backdrop-blur-sm">
-          <span className="live-dot" />
-          {stats && stats.live > 0 ? c.live(stats.live) : c.idle}
-        </p>
-        <h1 id="hero-title" className="mt-5 max-w-3xl font-display text-7xl font-bold tracking-tight">
-          {title.join(" ")} <span className="text-accent">{last}</span>
-        </h1>
-        <p className="mt-4 max-w-lg text-lg text-white/80">{c.pitch}</p>
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <Link href="/pulse" className="btn-accent btn-lg w-full sm:w-auto">
-            {c.primary}
+    </section>
+  );
+}
+
+/* ───────── 3. Tonight's deals, pegged on a line ───────── */
+
+const TICKET_BG = [STREET.haldi, STREET.paper, "#ffd2ad", "#cdebd9"];
+
+function DealLine({ deals }: { deals: Deal[] | undefined }) {
+  if (deals && deals.length === 0) return null;
+  const list = deals?.slice(0, 7);
+  return (
+    <section aria-labelledby="deals-title" className="py-16 sm:py-24">
+      <div className="mx-auto flex max-w-6xl items-end justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div>
+          <p className="section-eyebrow">On the line tonight</p>
+          <h2 id="deals-title" className="mt-1 font-display text-[clamp(2rem,5vw,3.5rem)] leading-none">
+            Deals you show at the counter
+          </h2>
+        </div>
+        <Link href="/pulse" className="link hidden shrink-0 sm:inline-flex">
+          All deals →
+        </Link>
+      </div>
+
+      <div className="no-scrollbar mt-10 overflow-x-auto pb-6">
+        <ul className="deal-line relative mx-auto flex w-max snap-x snap-mandatory gap-5 px-4 pt-4 sm:px-6 lg:px-8">
+          <span aria-hidden className="pointer-events-none absolute inset-x-0 top-[1.15rem] h-0.5 bg-ink" />
+          {(list ?? Array.from({ length: 4 }, () => null)).map((d, i) => {
+            const b = d && typeof d.business === "object" ? (d.business as Pick<Business, "slug" | "name" | "emoji" | "area">) : null;
+            const tilt = [-2.5, 1.5, -1, 2.5, -2, 1, -1.5][i % 7];
+            return (
+              <li key={d?._id ?? i} className="relative w-[15.5rem] shrink-0 snap-center pt-5 transition-[filter,opacity] duration-200" style={{ rotate: `${tilt}deg` }}>
+                <Peg className="absolute left-1/2 top-0 z-10 h-9 w-4 -translate-x-1/2" />
+                {d ? (
+                  <Link href={b ? `/b/${b.slug}` : "/pulse"} className="ticket block px-5 pb-4 pt-5 text-ink transition-transform duration-200 hover:-translate-y-1 focus-visible:-translate-y-1" style={{ background: TICKET_BG[i % TICKET_BG.length] }}>
+                    <span className="flex items-center gap-2 text-sm font-semibold">
+                      <span aria-hidden className="text-xl">{b?.emoji ?? "🎟️"}</span>
+                      <span className="truncate">{b?.name}</span>
+                    </span>
+                    <span className="mt-2 block font-display text-2xl leading-[1.05]">{d.title}</span>
+                    <span className="ticket-cut mt-4 flex items-center justify-between pt-3 text-xs font-semibold uppercase tracking-wider">
+                      <span>{Math.max(0, d.limit - d.claimedCount)} left</span>
+                      <span>Claim →</span>
+                    </span>
+                  </Link>
+                ) : (
+                  <span className="ticket skeleton block h-40" />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/* ───────── 4. Chapters: Eat · Play · Go out ───────── */
+
+function Chapter({ tone, word, hindi, children, art, cta, artFirst }: { tone: { bg: string; fg: string; sub: string }; word: string; hindi: string; children: ReactNode; art: ReactNode; cta: { href: string; label: string }; artFirst?: boolean }) {
+  return (
+    <section style={{ background: tone.bg, color: tone.fg }} aria-labelledby={`ch-${word}`}>
+      <div className="mx-auto grid min-h-[78svh] max-w-6xl items-center gap-10 px-4 py-16 sm:px-6 md:grid-cols-2 md:py-24 lg:px-8">
+        <div className={artFirst ? "md:order-2" : ""}>
+          <p className="font-display text-2xl" style={{ color: tone.sub }}>
+            {hindi}
+          </p>
+          <h2 id={`ch-${word}`} className="font-display leading-[0.85]" style={{ fontSize: "clamp(5rem, 16vw, 11rem)" }}>
+            {word}
+          </h2>
+          <div className="mt-6 max-w-md space-y-4 text-lg leading-relaxed">{children}</div>
+          <Link href={cta.href} className="btn btn-lg mt-8 border-2 hover:opacity-90" style={{ background: tone.fg, color: tone.bg, borderColor: tone.fg }}>
+            {cta.label}
             <Icon name="arrowRight" size={18} />
           </Link>
-          <Link href="/list" className="btn btn-lg w-full border border-white/30 text-white hover:bg-white/10 sm:w-auto">
-            {c.secondary}
-          </Link>
         </div>
+        <div className={`flex justify-center ${artFirst ? "md:order-1" : ""}`}>{art}</div>
       </div>
     </section>
   );
 }
 
-/* ───────── Right now: live stats strip + what's happening ───────── */
-
-const STAT_LABELS: [keyof Stats, string][] = [
-  ["businesses", "Places listed"],
-  ["live", "Trucks live now"],
-  ["deals", "Active deals"],
-  ["events", "Upcoming events"],
-];
-
-function StatStrip({ stats }: { stats: Stats | null | undefined }) {
-  if (stats === null) return null; // couldn't load: the list below still tells the story
+function Chapters({ stats }: { stats: Stats | null | undefined }) {
+  const n = (v: number | undefined, one: string, many: string) => (v === undefined ? "" : `${v.toLocaleString("en-IN")} ${v === 1 ? one : many}`);
   return (
-    <dl className="grid grid-cols-2 rounded-lg border border-line bg-surface sm:grid-cols-4">
-      {STAT_LABELS.map(([k, label], i) => (
-        <div key={k} className={`px-4 py-4 sm:px-5 ${i % 2 ? "border-l border-line" : ""} ${i >= 2 ? "border-t border-line sm:border-t-0" : ""} ${i === 2 ? "sm:border-l" : ""}`}>
-          <dt className="stat-label">{label}</dt>
-          <dd className="mt-1">
-            {stats === undefined ? <span className="skeleton block h-8 w-14" /> : <span className="stat-value">{stats[k].toLocaleString("en-IN")}</span>}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <Chapter
+        tone={{ bg: "#b3271f", fg: STREET.paper, sub: "#ffd2ad" }}
+        word="Eat"
+        hindi="खाओ"
+        cta={{ href: "/pulse", label: "See tonight's food" }}
+        art={
+          <div className="relative w-full max-w-md">
+            <Momos className="h-auto w-[78%]" />
+            <Kulhad className="absolute -top-6 right-[6%] h-auto w-[22%] rotate-6" />
+            <Jalebi className="absolute bottom-[-8%] right-[18%] h-auto w-[20%]" />
+          </div>
+        }
+      >
+        <p>Momos at the market gate, kulhad chai by Gandhi Udyan, a bakery opening on Saturday. Follow a truck and get a ping when it parks near you.</p>
+        <p className="font-semibold">{stats?.live ? `${n(stats.live, "truck", "trucks")} parked right now.` : "Trucks go live every evening."}</p>
+      </Chapter>
+      <Chapter
+        tone={{ bg: STREET.turf, fg: STREET.paper, sub: "#bfe8cf" }}
+        word="Play"
+        hindi="खेलो"
+        artFirst
+        cta={{ href: "/play", label: "Book a turf" }}
+        art={<CricketSet className="h-auto w-full max-w-sm" />}
+      >
+        <p>Box cricket at nine, pickleball at seven. See every free slot for the week, split the cost with friends and pay at the venue.</p>
+        <p className="font-semibold">Short of players? Post an open game and people nearby join in.</p>
+      </Chapter>
+      <Chapter
+        tone={{ bg: STREET.night, fg: STREET.paper, sub: STREET.haldi }}
+        word="Go out"
+        hindi="घूमो"
+        cta={{ href: "/bareilly/events", label: "See this week" }}
+        art={<StringLights className="h-auto w-full max-w-lg" />}
+      >
+        <p>Run clubs, night rides, food fests, acoustic evenings and local tournaments. Say &ldquo;I&apos;m in&rdquo; with one tap and follow live scores.</p>
+        <p className="font-semibold">{stats?.events ? `${n(stats.events, "event", "events")} coming up.` : "New events every week."}</p>
+      </Chapter>
+    </>
   );
 }
 
-function feedItems(f: Feed): Item[] {
-  const bizSlug = (d: Feed["deals"][number]) => (typeof d.business === "object" ? d.business.slug : null);
-  return [
-    ...f.liveTrucks.map((b) => ({ emoji: b.emoji, text: b.name, meta: `Live at ${b.live?.spot ?? b.area}`, href: `/b/${b.slug}`, live: true })),
-    ...f.events.map((e) => ({ emoji: e.emoji, text: e.title, meta: `${e.rsvpCount} going${e.area ? ` · ${e.area}` : ""}`, href: `/events/${e.slug}` })),
-    ...f.comingSoon.map((b) => ({ emoji: b.emoji, text: b.name, meta: `Opening soon in ${b.area}`, href: `/b/${b.slug}` })),
-    ...f.deals.slice(0, 4).map((d) => ({
-      emoji: typeof d.business === "object" ? d.business.emoji : "🎟️",
-      text: d.title,
-      meta: typeof d.business === "object" ? `Deal at ${d.business.name}` : "Deal",
-      href: bizSlug(d) ? `/b/${bizSlug(d)}` : "/pulse",
-    })),
-  ].slice(0, 6);
-}
-
-function RightNow({ stats, feed, retry }: { stats: Stats | null | undefined; feed: Item[] | null | undefined; retry: () => void }) {
-  return (
-    <section aria-labelledby="now-title" className="py-12 sm:py-16">
-      <div className="mb-4 flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id="now-title" className="text-2xl font-semibold tracking-tight">
-            Right now in {BRAND.city}
-          </h2>
-          <p className="mt-1 text-ink-2">Updated live from the trucks, shops and hosts on {BRAND.name}.</p>
-        </div>
-        <Link href="/pulse" className="link hidden shrink-0 items-center gap-1 text-sm sm:inline-flex">
-          Open City Pulse <Icon name="arrowRight" size={15} />
-        </Link>
-      </div>
-
-      <StatStrip stats={stats} />
-
-      <div className="mt-6">
-        {feed === undefined ? (
-          <ul aria-busy="true" aria-label="Loading what's on" className="divide-y divide-line">
-            {[0, 1, 2, 3].map((i) => (
-              <li key={i} className="flex items-center gap-3 py-3">
-                <span className="skeleton size-10 shrink-0 rounded-md" />
-                <span className="flex-1 space-y-1.5">
-                  <span className="skeleton block h-4 w-1/2 max-w-xs" />
-                  <span className="skeleton block h-3 w-1/3 max-w-[10rem]" />
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : feed === null ? (
-          <ErrorState message="Couldn't load what's on right now." onRetry={retry} />
-        ) : feed.length === 0 ? (
-          <p className="flex items-center gap-2 rounded-lg border border-dashed border-line-strong px-4 py-4 text-sm text-ink-2">
-            <Icon name="clock" size={16} className="text-ink-3" />
-            Quiet this minute. Trucks usually go live from 6 PM.
-          </p>
-        ) : (
-          <ul className="divide-y divide-line border-y border-line">
-            {feed.map((it, i) => (
-              <li key={i}>
-                <Link href={it.href} className="group flex min-h-14 items-center gap-3 py-2.5 transition-colors hover:bg-subtle/60 sm:px-2">
-                  <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md bg-subtle text-xl leading-none">
-                    {it.emoji}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-ink">{it.text}</span>
-                    <span className="flex items-start gap-1.5 text-sm text-ink-2">
-                      {it.live && (
-                        <>
-                          <span aria-hidden className="live-dot mt-1.5" />
-                          <span className="sr-only">Live now:</span>
-                        </>
-                      )}
-                      {it.meta}
-                    </span>
-                  </span>
-                  <Icon name="chevronRight" size={18} className="text-ink-3 transition-colors group-hover:text-ink" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Link href="/pulse" className="btn-secondary mt-4 w-full sm:hidden">
-          Open City Pulse
-          <Icon name="arrowRight" size={16} />
-        </Link>
-      </div>
-    </section>
-  );
-}
-
-/* ───────── What Nukkad does: three short lines, not three cards ───────── */
-
-const pillars: { icon: IconName; title: string; text: string; href: string; cta: string }[] = [
-  { icon: "truck", title: "Eat", text: "Which food trucks are parked where tonight, what just opened, and the deals worth leaving home for.", href: "/pulse", cta: "See tonight's trucks" },
-  { icon: "play", title: "Play", text: "Book turfs and courts by the hour, and join open games when your group is two players short.", href: "/play", cta: "Book a turf" },
-  { icon: "calendar", title: "Go out", text: "Run clubs, cycling loops, night rides and food fests. RSVP, show up and meet your city.", href: "/pulse", cta: "See events" },
-];
-
-function WhatItDoes() {
-  return (
-    <section aria-labelledby="what-title" className="border-t border-line py-12 sm:py-16">
-      <h2 id="what-title" className="max-w-xl text-2xl font-semibold tracking-tight">
-        One app for everything happening on your <span className="text-accent-ink">nukkad</span>
-      </h2>
-      <ul className="mt-8 grid divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
-        {pillars.map((p) => (
-          <li key={p.title} className="py-6 first:pt-0 last:pb-0 md:px-6 md:py-0 md:first:pl-0 md:last:pr-0">
-            <span className="grid size-10 place-items-center rounded-md bg-accent-soft text-accent-ink">
-              <Icon name={p.icon} size={20} />
-            </span>
-            <h3 className="mt-4 text-lg font-semibold">{p.title}</h3>
-            <p className="mt-1 text-ink-2">{p.text}</p>
-            <Link href={p.href} className="link mt-3 inline-flex min-h-10 items-center gap-1 text-sm">
-              {p.cta} <Icon name="arrowRight" size={15} />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/* ───────── For businesses: Grand Opening Pack, pay per walk-in ───────── */
+/* ───────── 5. For shops: painted like a shop sign ───────── */
 
 const steps = [
-  { when: "D-14", title: "Set up and shoot", text: "Free profile, pro photos and reels, a countdown page with a Notify me button." },
-  { when: "D-7", title: "Build the buzz", text: "Teasers with local creators and an alert to everyone within 3–5 km." },
-  { when: "D-3", title: "Reminders", text: "Everyone who tapped Notify me gets a nudge, plus early-bird coupons." },
-  { when: "D-day", title: "Opening day", text: "First-100 coupons, live updates in the feed, check-in rewards and a pin on the city map." },
-  { when: "D+7", title: "Reviews and repeats", text: "Verified reviews from real visitors and a second-visit coupon." },
-  { when: "D+30", title: "Your results", text: "Footfall, coupons redeemed and cost per customer, in one report." },
+  { when: "D-14", text: "Free page, photos and a countdown with Notify me" },
+  { when: "D-7", text: "Teasers with local creators, alerts to people nearby" },
+  { when: "D-3", text: "Reminders and early-bird coupons for everyone waiting" },
+  { when: "D-day", text: "First-100 coupons and a pin on the city map" },
+  { when: "D+7", text: "Verified reviews and a second-visit coupon" },
+  { when: "D+30", text: "Footfall, coupons used and cost per customer" },
 ];
 
-function OpeningPack() {
+function ForShops() {
   return (
-    <section id="business" aria-labelledby="business-title" className="border-y border-line bg-surface">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 sm:py-16 md:grid-cols-[1fr_1.15fr] md:gap-14 lg:px-8">
-        <div className="md:sticky md:top-24 md:self-start">
-          <p className="section-eyebrow">For shops, cafés and food trucks</p>
-          <h2 id="business-title" className="mt-2 text-3xl font-semibold tracking-tight">
-            The Grand Opening Pack
-          </h2>
-          <p className="mt-3 max-w-md text-ink-2">
-            Opening something new in {BRAND.city}? We run your launch from two weeks before to a month after, and show you exactly how many customers walked in.
-          </p>
-          <div className="mt-6 rounded-lg border border-line bg-cream p-4 sm:p-5">
-            <p className="stat-label">Pay only for results</p>
-            <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-              <span className="text-3xl font-semibold tabular-nums tracking-tight">₹5–20</span>
-              <span className="text-ink-2">per customer who redeems</span>
-            </p>
-            <p className="mt-2 text-sm text-ink-3">Free profile and live location for food trucks. Launch packs from ₹2,999.</p>
-          </div>
-          <Link href="/list" className="btn-primary btn-lg mt-6 w-full sm:w-auto">
-            List your business free
-            <Icon name="arrowRight" size={18} />
-          </Link>
-        </div>
+    <section id="business" aria-labelledby="business-title" style={{ background: STREET.haldi }} className="text-ink">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-[1.1fr_1fr] md:py-24 lg:px-8">
         <div>
-          <h3 className="section-eyebrow">How a launch runs</h3>
-          <ol className="mt-3 divide-y divide-line border-t border-line">
-            {steps.map((s) => (
-              <li key={s.when} className="grid grid-cols-[4.25rem_1fr] gap-3 py-4 sm:grid-cols-[5rem_1fr]">
-                <span className="pt-0.5 font-mono text-sm font-semibold text-accent-ink">{s.when}</span>
-                <span>
-                  <span className="block font-semibold">{s.title}</span>
-                  <span className="mt-0.5 block text-ink-2">{s.text}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
+          <p className="text-sm font-bold uppercase tracking-widest">For shops, cafés and food trucks</p>
+          <h2 id="business-title" className="mt-3 font-display leading-[0.95]" style={{ fontSize: "clamp(2.75rem, 7vw, 5rem)" }}>
+            Opening a shop? We run the launch.
+          </h2>
+          <p className="mt-5 max-w-md text-lg">You pay only when a customer actually walks in: they show a Nukkad coupon at your counter, you scan it, it counts.</p>
+          <p className="mt-6 inline-flex items-baseline gap-2 border-2 border-ink px-4 py-2" style={{ background: STREET.paper }}>
+            <span className="font-display text-4xl">₹5–20</span>
+            <span className="font-semibold">per customer who walks in</span>
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/list" className="btn-primary btn-lg">
+              List your business free
+              <Icon name="arrowRight" size={18} />
+            </Link>
+          </div>
         </div>
+        <ol className="self-center border-2 border-ink" style={{ background: STREET.paper }}>
+          {steps.map((s, i) => (
+            <li key={s.when} className={`grid grid-cols-[5.5rem_1fr] items-baseline gap-3 px-4 py-3.5 sm:px-5 ${i ? "border-t-2 border-dashed border-ink/25" : ""}`}>
+              <span className="font-display text-2xl text-chili-deep">{s.when}</span>
+              <span className="font-medium">{s.text}</span>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );
 }
 
-/* ───────── Waitlist ───────── */
+/* ───────── 6. Waitlist ───────── */
 
 const roles = [
   { id: "foodie", label: "Foodie" },
@@ -290,7 +306,7 @@ function Waitlist() {
   return (
     <section aria-labelledby="waitlist-title" className="mx-auto grid max-w-6xl gap-6 px-4 py-12 sm:px-6 sm:py-16 md:grid-cols-[1fr_1.15fr] md:gap-14 lg:px-8">
       <div>
-        <h2 id="waitlist-title" className="text-3xl font-semibold tracking-tight">
+        <h2 id="waitlist-title" className="font-display text-4xl leading-none">
           Be first in {BRAND.city}
         </h2>
         <p className="mt-2 max-w-md text-ink-2">Join the early list for launch-week deals, or to get your business on the map.</p>
@@ -377,45 +393,34 @@ function Waitlist() {
 export default function Landing() {
   // undefined = loading, null = couldn't load
   const [stats, setStats] = useState<Stats | null | undefined>(undefined);
-  const [feed, setFeed] = useState<Item[] | null | undefined>(undefined);
-
-  const fetchFeed = useCallback(
-    () =>
-      api<Feed>("/api/feed?when=week", { auth: false })
-        .then((f) => setFeed(feedItems(f)))
-        .catch(() => setFeed(null)),
-    []
-  );
-  const retryFeed = () => {
-    setFeed(undefined);
-    fetchFeed();
-  };
+  const [feed, setFeed] = useState<Feed | null | undefined>(undefined);
 
   useEffect(() => {
     api<Stats>("/api/stats", { auth: false })
       .then(setStats)
       .catch(() => setStats(null));
-    fetchFeed();
-  }, [fetchFeed]);
+    api<Feed>("/api/feed?when=week", { auth: false })
+      .then(setFeed)
+      .catch(() => setFeed(null));
+  }, []);
 
   return (
     <main>
-      <Hero stats={stats} />
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <RightNow stats={stats} feed={feed} retry={retryFeed} />
-        <WhatItDoes />
-      </div>
-      <OpeningPack />
+      <StreetHero stats={stats} />
+      <LiveStrip lines={feed ? liveLines(feed) : undefined} />
+      <DealLine deals={feed === null ? [] : feed?.deals} />
+      <Chapters stats={stats} />
+      <ForShops />
       <Waitlist />
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 text-sm text-ink-3 sm:flex-row sm:justify-between sm:px-6 md:pb-8 lg:px-8">
           <p>
-            <span className="font-semibold text-ink-2">{BRAND.name}</span> · Made for {BRAND.city} and the cities like it
+            <span className="font-display text-base text-ink">{BRAND.name}</span> · Made in {BRAND.city}, for the cities like it
           </p>
-          <p>
-            <Link href="/list" className="link">
-              List your business
-            </Link>
+          <p className="flex gap-4">
+            <Link href="/pulse" className="link">What&apos;s on</Link>
+            <Link href="/play" className="link">Book a turf</Link>
+            <Link href="/list" className="link">List your business</Link>
           </p>
         </div>
       </footer>

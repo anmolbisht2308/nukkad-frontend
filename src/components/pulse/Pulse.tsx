@@ -8,6 +8,7 @@ import { useCity } from "../City";
 import { useLang } from "../Lang";
 import { Icon, type IconName } from "../ui/Icon";
 import { EmptyState, ErrorState, PageHeader, Segmented, SectionHeader } from "../ui/Primitives";
+import { LiveStrip, liveLines } from "../ui/LiveStrip";
 
 const tabs = [
   { id: "today", label: "today" },
@@ -134,6 +135,11 @@ export default function Pulse() {
         title={title}
         actions={<Segmented label="When" options={tabs.map((x) => ({ value: x.id, label: t(x.label) }))} value={when} onChange={setWhen} />}
       />
+      {feed && liveLines(feed).length > 0 && (
+        <div className="relative left-1/2 mt-6 w-screen -translate-x-1/2">
+          <LiveStrip lines={liveLines(feed)} />
+        </div>
+      )}
 
       {err && !feed ? (
         <div className="mt-8">

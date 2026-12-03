@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* Plus Jakarta Sans for text, Bricolage Grotesque for page titles only, Mukta picks up Devanagari (Hindi) glyphs */
+  /* Plus Jakarta Sans for text, Rozha One (poster type, Latin + Devanagari) for titles, Mukta for Hindi body text */
   --font-sans: var(--nf-body), var(--nf-deva), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--nf-display), var(--nf-deva), ui-sans-serif, system-ui, sans-serif;
 
@@ -185,7 +185,7 @@ summary {
 
   /* ── Type ── */
   .page-title {
-    @apply font-display text-3xl font-bold tracking-tight text-ink;
+    @apply font-display text-4xl font-normal leading-[1.05] tracking-[-0.01em] text-ink;
   }
   .page-desc {
     @apply mt-1.5 max-w-2xl text-base text-ink-2;
@@ -371,91 +371,6 @@ summary {
   }
 }
 
-/* ───────── poster city (stand-in for the 3D scene) ───────── */
-.city-stars {
-  background-image:
-    radial-gradient(1px 1px at 12% 18%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 33% 9%, #fff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 58% 22%, #ffd9b0 50%, transparent 51%),
-    radial-gradient(1px 1px at 72% 12%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 86% 28%, #fff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 22% 31%, #cbd5ff 50%, transparent 51%),
-    radial-gradient(1px 1px at 46% 36%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 93% 6%, #fff 50%, transparent 51%);
-  animation: twinkle 5s ease-in-out infinite alternate;
-}
-.city-grid {
-  background-image:
-    linear-gradient(rgba(255, 122, 26, 0.45) 1.5px, transparent 1.5px),
-    linear-gradient(90deg, rgba(255, 122, 26, 0.32) 1.5px, transparent 1.5px);
-  background-size: 64px 64px;
-  mask-image: linear-gradient(to top, #000 10%, transparent 85%);
-  animation: grid-drift 6s linear infinite;
-}
-@keyframes grid-drift {
-  to {
-    background-position: 0 64px;
-  }
-}
-.city-window {
-  animation: window 4.5s ease-in-out infinite alternate;
-}
-@keyframes window {
-  0%,
-  35% {
-    opacity: 0.95;
-  }
-  70%,
-  100% {
-    opacity: 0.25;
-  }
-}
-@keyframes twinkle {
-  to {
-    opacity: 0.35;
-  }
-}
-.city-pin {
-  position: absolute;
-  left: -5px;
-  top: -5px;
-  width: 10px;
-  height: 10px;
-  border-radius: 9999px;
-  animation: pin 2.4s ease-in-out infinite;
-}
-.city-pin::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: 2px solid currentColor;
-  color: inherit;
-  background: inherit;
-  opacity: 0.6;
-  animation: ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
-  animation-delay: inherit;
-}
-@keyframes pin {
-  50% {
-    transform: translateY(-6px);
-  }
-}
-.city-car {
-  left: -20%;
-  animation: car 7s linear infinite;
-}
-.city-car-2 {
-  animation-duration: 10s;
-  animation-delay: -4s;
-  animation-direction: reverse;
-}
-@keyframes car {
-  to {
-    left: 110%;
-  }
-}
-
 /* toast countdown bar */
 @keyframes toast-bar {
   from {
@@ -498,7 +413,7 @@ summary {
   }
 }
 .marquee {
-  animation: marquee 40s linear infinite;
+  animation: marquee 55s linear infinite;
 }
 
 /* Dual-screen foldables (Surface Duo, Galaxy Fold spanned): keep hero copy on the first screen */
@@ -515,5 +430,29 @@ summary {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ───────── street details (landing + deals) ───────── */
+/* a ticket stub: notches cut on both sides, ink outline drawn by a drop-shadow so it follows the cut-out shape */
+.ticket {
+  --notch: 10px;
+  border-radius: 6px;
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 0 var(--cut, 58%), transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--cut, 58%), transparent 98%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at 0 var(--cut, 58%), transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--cut, 58%), transparent 98%, #000) right / 51% 100% no-repeat;
+}
+.ticket-cut {
+  border-top: 2px dashed rgba(23, 20, 15, 0.35);
+}
+/* deals on the line: pointing at one pushes the rest back (like picking a shirt off a rail) */
+@media (hover: hover) {
+  .deal-line:hover > li:not(:hover),
+  .deal-line:has(:focus-visible) > li:not(:has(:focus-visible)) {
+    filter: blur(2px) saturate(0.7);
+    opacity: 0.55;
   }
 }

@@ -8,6 +8,22 @@ each business's own emoji, not in gradients and decoration.
 Tokens live in `src/app/globals.css` (`@theme`), shared classes in its `@layer components`, React primitives in
 `src/components/ui/Primitives.tsx` and icons in `src/components/ui/Icon.tsx`. Use them; don't hardcode colours.
 
+## The street layer (brand moments)
+
+The app screens stay calm and fast; personality lives in a few deliberate places, all drawn from the street
+corner itself rather than generic web trends (no gradients, glows, glass or stock imagery):
+
+- **Poster type**: Rozha One (Indian Type Foundry, Latin + Devanagari) for page titles and landing headlines,
+  echoing hand-painted shop signs. Never for body text, buttons or labels.
+- **Hand-drawn objects** (`ui/Illustrations.tsx`): thela, momos, kulhad, jalebi, cricket ball/set, deal ticket,
+  string lights, peg. One sticker style: 3.5px ink outline, flat fills from the `STREET` palette.
+- **Landing**: the thela fills up with tonight's city as you scroll (sticky, scroll-linked; static for reduced
+  motion), then a live strip, deals pegged on a line (pointing at one pushes the rest back), and full-colour
+  chapters: Eat (red #B3271F), Play (turf #2E7D4F), Go out (night #1D2142), For shops (haldi #F2B705).
+- **Live strip** (`ui/LiveStrip.tsx`): the saffron marquee, only ever fed by real feed data.
+- **Tickets** (`.ticket`, `.ticket-cut`): deals and coupons are drawn as real ticket stubs with notches and a
+  perforation.
+
 ## Principles
 
 1. **Content first.** Show the thing (the truck, the slot, the code) before any explanation. No marketing heroes
