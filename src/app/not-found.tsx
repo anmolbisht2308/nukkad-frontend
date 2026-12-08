@@ -1,8 +1,13 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { NotFoundSwitch } from "@/components/business/NotFoundSwitch";
 import { Icon } from "@/components/ui/Icon";
+
+export const metadata: Metadata = { title: "Page not found", robots: { index: false } };
 
 export default function NotFound() {
   return (
+    <NotFoundSwitch>
     <main className="page">
       <div className="mx-auto flex max-w-md flex-col items-center py-12 text-center sm:py-20">
         <span className="grid size-12 place-items-center rounded-lg bg-subtle text-ink-3">
@@ -21,5 +26,6 @@ export default function NotFound() {
         </div>
       </div>
     </main>
+    </NotFoundSwitch>
   );
 }

@@ -5,7 +5,7 @@ import BusinessView from "@/components/business/BusinessView";
 import { API_URL, type Business, type Deal } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
 import { kindLabel } from "@/lib/format";
-import { SITE_URL } from "@/lib/site";
+import { cityName, pageMeta, SITE_URL } from "@/lib/site";
 
 type Data = { business: Business; deals: Deal[] };
 
@@ -16,22 +16,23 @@ async function load(slug: string): Promise<Data | null> {
   return res.json();
 }
 
+/** "DD Puram, Bareilly"; areas that already name their city ("Civil Lines, Moradabad") are left alone. */
+const place = (b: Business) => {
+  const city = cityName(b.city);
+  return b.area.toLowerCase().includes(city.toLowerCase()) ? b.area : `${b.area}, ${city}`;
+};
+
+const sentence = (s?: string) => (s ? s.trim().replace(/[.!?…]?$/, (m) => m || ".") : "");
+
 const describe = (b: Business) =>
-  [b.tagline, `${kindLabel[b.kind]} in ${b.area}, ${BRAND.city}.`, b.hours ? `Open ${b.hours}.` : "", "Deals, directions and live updates on Nukkad."].filter(Boolean).join(" ");
+  [sentence(b.tagline), `${kindLabel[b.kind]} in ${place(b)}.`, b.hours ? `Open ${b.hours}.` : "", `Deals, directions and live updates on ${BRAND.name}.`].filter(Boolean).join(" ");
 
 export async function generateMetadata({ params }: PageProps<"/b/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const d = await load(slug).catch(() => null);
   if (!d) return { title: "Not found", robots: { index: false } };
   const b = d.business;
-  const title = `${b.name}, ${b.area}`;
-  return {
-    title,
-    description: describe(b),
-    alternates: { canonical: `/b/${b.slug}` },
-    openGraph: { type: "website", title: `${b.name} · ${BRAND.name}`, description: describe(b), url: `/b/${b.slug}` },
-    twitter: { card: "summary_large_image", title: `${b.name} · ${BRAND.name}`, description: describe(b) },
-  };
+  return pageMeta({ title: `${b.name}, ${b.area}`, description: describe(b), path: `/b/${b.slug}`, shareTitle: `${b.name} · ${BRAND.name}`, ownImage: true });
 }
 
 const SCHEMA_TYPE: Record<Business["kind"], string> = {
@@ -56,7 +57,7 @@ function StructuredData({ business: b, deals }: Data) {
     description: b.description ?? b.tagline,
     ...(b.photo ? { image: b.photo.startsWith("http") ? b.photo : `${API_URL}${b.photo}` } : {}),
     ...(b.phone ? { telephone: `+91${b.phone}` } : {}),
-    address: { "@type": "PostalAddress", streetAddress: b.address ?? b.area, addressLocality: BRAND.city, addressRegion: "Uttar Pradesh", addressCountry: "IN" },
+    address: { "@type": "PostalAddress", streetAddress: b.address ?? b.area, addressLocality: cityName(b.city), addressRegion: "Uttar Pradesh", addressCountry: "IN" },
     geo: { "@type": "GeoCoordinates", latitude: b.location.coordinates[1], longitude: b.location.coordinates[0] },
     priceRange: "₹".repeat(b.priceLevel || 1),
     ...(b.rating.count ? { aggregateRating: { "@type": "AggregateRating", ratingValue: b.rating.avg, reviewCount: b.rating.count, bestRating: 5 } } : {}),
