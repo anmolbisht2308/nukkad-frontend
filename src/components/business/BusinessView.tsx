@@ -8,6 +8,7 @@ import { CATEGORIES } from "@/lib/site";
 import { useAuth } from "../Auth";
 import { useCoupon } from "../ui/Coupon";
 import { shareNative, shareWhatsApp, WhatsAppShare } from "../ui/Share";
+import { track } from "@/lib/track";
 import { Countdown } from "../ui/Countdown";
 import { Icon, WhatsAppIcon } from "../ui/Icon";
 import { BizAvatar, SectionHeader } from "../ui/Primitives";
@@ -55,7 +56,7 @@ export default function BusinessView({ business: b, deals }: { business: Busines
       } catch (x) {
         toast.error(x);
       }
-    });
+    }, "follow");
 
   const notify = () =>
     withLogin(async () => {
@@ -67,7 +68,7 @@ export default function BusinessView({ business: b, deals }: { business: Busines
       } catch (x) {
         toast.error(x);
       }
-    });
+    }, "notify");
 
   const shareText = soon ? `${b.name} opens soon in ${b.area}! Tap "Notify me" on Nukkad:` : deals[0] ? `${b.name} (${b.area}) has a deal on Nukkad: ${deals[0].title}.` : `Check out ${b.name} in ${b.area} on Nukkad:`;
   const whatsapp = () => shareWhatsApp(shareText, `/b/${b.slug}`, "biz");
@@ -144,12 +145,12 @@ export default function BusinessView({ business: b, deals }: { business: Busines
               {me?.following ? "Their updates land in your inbox." : b.kind === "food_truck" ? "Get an alert when it parks nearby." : soon ? "Hear about opening day and launch deals." : "Hear about new deals first."}
             </p>
             <div className={`grid gap-2 pt-1 sm:flex sm:pt-0 lg:grid lg:grid-cols-2 lg:pt-1 ${b.phone ? "grid-cols-4" : "grid-cols-3"}`}>
-              <a href={directions} target="_blank" rel="noreferrer" className={quick}>
+              <a href={directions} target="_blank" rel="noreferrer" onClick={() => track("directions_tap", { slug: b.slug })} className={quick}>
                 <Icon name="navigation" size={18} />
                 Directions
               </a>
               {b.phone && (
-                <a href={`tel:+91${b.phone}`} className={quick}>
+                <a href={`tel:+91${b.phone}`} onClick={() => track("call_tap", { slug: b.slug })} className={quick}>
                   <Icon name="phone" size={18} />
                   Call
                 </a>
@@ -194,7 +195,7 @@ export default function BusinessView({ business: b, deals }: { business: Busines
               {b.phone && (
                 <div className="grid grid-cols-[5.5rem_1fr] gap-3 py-2.5">
                   <dt className="text-ink-3">Phone</dt>
-                  <dd><a href={`tel:+91${b.phone}`} className="link tabular-nums">+91 {b.phone}</a></dd>
+                  <dd><a href={`tel:+91${b.phone}`} onClick={() => track("call_tap", { slug: b.slug })} className="link tabular-nums">+91 {b.phone}</a></dd>
                 </div>
               )}
             </dl>
@@ -223,7 +224,7 @@ export default function BusinessView({ business: b, deals }: { business: Busines
               </p>
               <p className="mt-1 text-lg font-semibold text-ink">{b.live.spot}</p>
               {b.live.location && (
-                <a href={mapsLink(b.live.location.coordinates)} target="_blank" rel="noreferrer" className="btn-secondary mt-3 w-full sm:w-auto">
+                <a href={mapsLink(b.live.location.coordinates)} target="_blank" rel="noreferrer" onClick={() => track("directions_tap", { slug: b.slug })} className="btn-secondary mt-3 w-full sm:w-auto">
                   <Icon name="navigation" size={16} /> Get directions
                 </a>
               )}
@@ -251,7 +252,7 @@ export default function BusinessView({ business: b, deals }: { business: Busines
                       </div>
                       {!hidden && <WhatsAppShare what="deal" path={`/b/${b.slug}`} label={`Share ${d.title} on WhatsApp`} text={`${d.title} at ${b.name}, ${b.area}. Claim it free on Nukkad:`} />}
                       {code ? (
-                        <button type="button" onClick={() => show({ code, title: d.title, business: b, endsAt: d.endsAt })} className="btn-secondary shrink-0 px-3">
+                        <button type="button" onClick={() => show({ code, deal: d._id, title: d.title, business: b, endsAt: d.endsAt })} className="btn-secondary shrink-0 px-3">
                           <Icon name="qr" size={16} /> View code
                         </button>
                       ) : (

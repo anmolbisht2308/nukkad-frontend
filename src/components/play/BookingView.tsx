@@ -23,6 +23,7 @@ import {
 import { useAuth } from "../Auth";
 import { ModalEffects } from "@/components/ui/overlay";
 import { ShareButtons } from "@/components/ui/Share";
+import { track } from "@/lib/track";
 import { Icon, WhatsAppIcon } from "@/components/ui/Icon";
 import { BizAvatar, ErrorState, Meta } from "@/components/ui/Primitives";
 
@@ -116,6 +117,7 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
       setSel({ ...selection, hours: selection.hours + 1 });
       return;
     }
+    if (!selection && court) track("book_start", { slug: venue.slug, sport: court.sport });
     setSel({ key, start: hour, hours: 1 });
   };
 
@@ -149,7 +151,7 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
         setPhase("idle");
         setRefresh((x) => x + 1);
       }
-    });
+    }, "book");
 
   const actionLabel = phase === "creating" ? "Holding your slot…" : phase === "paying" ? "Processing payment…" : payMode === "online" ? `Pay ${rupees(amount)}` : "Reserve slot";
   const hasSelection = !!selection && !!court && phase !== "done";
@@ -183,7 +185,7 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
             </div>
           </div>
         </div>
-        <a href={mapsLink(venue.location.coordinates)} target="_blank" rel="noreferrer" className="btn-secondary w-full shrink-0 sm:w-auto">
+        <a href={mapsLink(venue.location.coordinates)} target="_blank" rel="noreferrer" onClick={() => track("directions_tap", { slug: venue.slug })} className="btn-secondary w-full shrink-0 sm:w-auto">
           <Icon name="navigation" size={16} />
           Directions
         </a>

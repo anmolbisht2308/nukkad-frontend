@@ -28,8 +28,23 @@ export default function PrivacyPage() {
           <li><strong>Bookings and teams.</strong> Court bookings (venue, time, amount, how you&apos;ll pay). If you split a booking or register a team, the names you type for friends or players, and their phone numbers if you choose to add them.</li>
           <li><strong>Business listings.</strong> If you list a business: its name, address, area, phone number, hours, photos, deals and, for food trucks, the spot where you go live. If you tap GPS, we use your phone&apos;s location once to place the truck on the map. We never track location in the background.</li>
           <li><strong>The early list.</strong> If you join it: your WhatsApp number, name (optional) and whether you&apos;re a foodie, player, business, venue or organiser.</li>
-          <li><strong>On your device.</strong> Your login token, city and language choice are kept in your browser&apos;s storage so you stay logged in. We don&apos;t use advertising cookies or third-party trackers.</li>
+          <li><strong>On your device.</strong> Your login token, city and language choice are kept in your browser&apos;s storage so you stay logged in. We don&apos;t use cookies for tracking, advertising cookies or third-party trackers.</li>
+          <li><strong>Visit counts.</strong> Anonymous counts of pages opened and buttons tapped (see &ldquo;Counting visits&rdquo; below).</li>
           <li><strong>Server logs.</strong> Like any website, our servers keep short technical logs (including IP addresses) to keep the service secure and working.</li>
+        </ul>
+      </Section>
+
+      <Section title="Counting visits">
+        <p>
+          To see what&apos;s working, {BRAND.name} counts page visits and taps, such as opening a page, tapping Claim, Directions or Share, or switching language. We
+          don&apos;t use cookies for this, we don&apos;t store your IP address, and these counts are never linked to your phone number, email or name. We never record what
+          you type.
+        </p>
+        <ul>
+          <li>A random code, kept only for as long as the browser tab is open, groups the pages of one visit.</li>
+          <li>If you arrived from a {BRAND.name} link (for example our Instagram, a poster&apos;s QR code or a WhatsApp share), your browser remembers that channel, and we note it on your account when you sign up.</li>
+          <li>Counts are deleted after 120 days.</li>
+          <li>If your browser sends &ldquo;Global Privacy Control&rdquo; or &ldquo;Do Not Track&rdquo;, it sends no counts at all.</li>
         </ul>
       </Section>
 

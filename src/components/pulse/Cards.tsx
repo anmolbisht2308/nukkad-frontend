@@ -74,7 +74,7 @@ export function OpeningCard({ b }: { b: Business; i?: number }) {
       } catch (x) {
         toast.error(x);
       }
-    });
+    }, "notify");
   return (
     <li className="flex items-center gap-3 py-3">
       <Link href={`/b/${b.slug}`} tabIndex={-1} aria-hidden>
@@ -161,7 +161,7 @@ export function EventCard({ e }: { e: Event; i?: number }) {
       } catch (x) {
         toast.error(x);
       }
-    });
+    }, "rsvp");
   return (
     <li className="flex items-center gap-3 py-3">
       <DateBlock at={e.startsAt} />

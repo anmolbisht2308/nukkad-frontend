@@ -69,7 +69,7 @@ function GameRow({ g, onChange }: { g: Game; onChange: () => void }) {
       } finally {
         setBusy(false);
       }
-    });
+    }, "join");
   const full = g.spotsLeft === 0;
 
   return (

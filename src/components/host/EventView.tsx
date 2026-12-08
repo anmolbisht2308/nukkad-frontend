@@ -214,7 +214,7 @@ export default function EventView({ initial }: { initial: EventDetail }) {
       } catch (x) {
         toast.error(x);
       }
-    });
+    }, "rsvp");
 
   const rsvpButton = (cls: string) =>
     d.going ? (

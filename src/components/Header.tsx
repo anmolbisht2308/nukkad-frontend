@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { track } from "@/lib/track";
 import { BRAND } from "@/lib/brand";
 import { useAuth } from "./Auth";
 import { useCity } from "./City";
@@ -225,7 +226,12 @@ export function Header() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-1">
-            <button onClick={() => setLang(lang === "en" ? "hi" : "en")} aria-label="Switch language" title={lang === "en" ? "हिंदी में देखें" : "View in English"} className={`grid h-11 min-w-11 place-items-center rounded-md px-1.5 text-[13px] font-semibold transition-colors md:h-9 md:min-w-9 ${iconBtn}`}>
+            <button
+              onClick={() => {
+                const to = lang === "en" ? "hi" : "en";
+                track("lang_switch", { to });
+                setLang(to);
+              }} aria-label="Switch language" title={lang === "en" ? "हिंदी में देखें" : "View in English"} className={`grid h-11 min-w-11 place-items-center rounded-md px-1.5 text-[13px] font-semibold transition-colors md:h-9 md:min-w-9 ${iconBtn}`}>
               {lang === "en" ? "हिं" : "EN"}
             </button>
             {user && (

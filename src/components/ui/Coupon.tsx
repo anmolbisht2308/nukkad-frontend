@@ -10,9 +10,10 @@ import { ModalEffects, useFocusTrap } from "@/components/ui/overlay";
 import { BizAvatar } from "@/components/ui/Primitives";
 import { Icon, WhatsAppIcon } from "@/components/ui/Icon";
 import { shareWhatsApp } from "@/components/ui/Share";
+import { track } from "@/lib/track";
 
 /** `endsAt` is optional: pass the deal's end time and the coupon shows how long it's valid. */
-type Shown = { code: string; title: string; business: Pick<Business, "name" | "emoji" | "theme"> & { slug?: string }; endsAt?: string };
+type Shown = { code: string; deal?: string; title: string; business: Pick<Business, "name" | "emoji" | "theme"> & { slug?: string }; endsAt?: string };
 type Ctx = { claim: (dealId: string, title: string, business: Shown["business"], endsAt?: string) => void; show: (s: Shown) => void };
 
 const CouponCtx = createContext<Ctx | null>(null);
@@ -25,18 +26,25 @@ export function CouponProvider({ children }: { children: ReactNode }) {
   const { withLogin } = useAuth();
   const [shown, setShown] = useState<Shown | null>(null);
 
-  const claim: Ctx["claim"] = (dealId, title, business, endsAt) =>
+  const show = (s: Shown) => {
+    if (s.deal) track("coupon_open", { deal: s.deal });
+    setShown(s);
+  };
+
+  const claim: Ctx["claim"] = (dealId, title, business, endsAt) => {
+    track("claim_tap", { slug: business.slug, deal: dealId });
     withLogin(async () => {
       try {
         const r = await api<{ claim: { code: string } }>(`/api/deals/${dealId}/claim`, { method: "POST" });
-        setShown({ code: r.claim.code, title, business, endsAt });
+        show({ code: r.claim.code, deal: dealId, title, business, endsAt });
       } catch (e) {
         toast.error(e, { emoji: "🎟️" });
       }
-    });
+    }, "claim");
+  };
 
   return (
-    <CouponCtx.Provider value={{ claim, show: setShown }}>
+    <CouponCtx.Provider value={{ claim, show }}>
       {children}
       <AnimatePresence>{shown && <CouponDialog key={shown.code} c={shown} onClose={() => setShown(null)} />}</AnimatePresence>
     </CouponCtx.Provider>

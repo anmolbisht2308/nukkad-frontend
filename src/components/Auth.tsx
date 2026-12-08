@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, getToken, setToken, type User } from "@/lib/api";
+import { getAcq, track, type GateAction } from "@/lib/track";
 import { toast } from "@/components/ui/Toast";
 import { ModalEffects, useFocusTrap } from "@/components/ui/overlay";
 import { Icon } from "@/components/ui/Icon";
@@ -11,8 +12,8 @@ import { Icon } from "@/components/ui/Icon";
 type Ctx = {
   user: User | null;
   ready: boolean;
-  /** Runs `then` right away if logged in, otherwise after a successful login. */
-  withLogin: (then?: () => void) => void;
+  /** Runs `then` right away if logged in, otherwise after a successful login. `action` names what the login unlocks (counted). */
+  withLogin: (then?: () => void, action?: GateAction) => void;
   logout: () => void;
   /** Store a new token and user, e.g. after listing a business turns the account into a business account. */
   setSession: (token: string, user: User) => void;
@@ -42,8 +43,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const withLogin = useCallback(
-    (then?: () => void) => {
+    (then?: () => void, action?: GateAction) => {
       if (user) return then?.();
+      if (action) track("gate_shown", { action });
       pending.current = then;
       setOpen(true);
     },
@@ -211,7 +213,7 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
     setErr(null);
     setGErr(null);
     try {
-      finish(await api<{ token: string; user: User }>("/api/auth/google", { body: { credential, pin: withPin || undefined }, auth: false }));
+      finish(await api<{ token: string; user: User }>("/api/auth/google", { body: { credential, pin: withPin || undefined, acq: getAcq() }, auth: false }));
     } catch (e) {
       const x = e as ApiError;
       if (x.code === "pin_required" && !withPin) {
@@ -245,7 +247,7 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
     setBusy(true);
     setErr(null);
     try {
-      finish(await api<{ token: string; user: User }>("/api/auth/verify", { body: { phone, code, name: name || undefined, pin: step === "pin" ? pin : undefined }, auth: false }));
+      finish(await api<{ token: string; user: User }>("/api/auth/verify", { body: { phone, code, name: name || undefined, pin: step === "pin" ? pin : undefined, acq: getAcq() }, auth: false }));
     } catch (e) {
       const x = e as ApiError;
       // business and staff accounts confirm with their PIN after the code

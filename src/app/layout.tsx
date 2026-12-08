@@ -4,6 +4,7 @@ import { Mukta, Plus_Jakarta_Sans, Rozha_One } from "next/font/google";
 import { AuthProvider } from "@/components/Auth";
 import { Header } from "@/components/Header";
 import { SiteFooter } from "@/components/SiteFooter";
+import { Tracker } from "@/components/Tracker";
 import { CouponProvider } from "@/components/ui/Coupon";
 import { Toaster } from "@/components/ui/Toast";
 import { CityProvider } from "@/components/City";
@@ -48,6 +49,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </Suspense>
             {children}
             <SiteFooter />
+            {/* reads the pathname, so it sits in its own boundary like the header */}
+            <Suspense fallback={null}>
+              <Tracker />
+            </Suspense>
             <Toaster />
           </CouponProvider>
           </CityProvider>

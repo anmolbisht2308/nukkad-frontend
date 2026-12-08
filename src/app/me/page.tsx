@@ -187,7 +187,7 @@ export default function Me() {
                       {used ? (
                         <span className="badge">Used</span>
                       ) : (
-                        <button type="button" onClick={() => show({ code: c.code, title: c.deal.title, business: c.business, endsAt: c.deal.endsAt })} className="btn-primary btn-sm">
+                        <button type="button" onClick={() => show({ code: c.code, deal: c.deal._id, title: c.deal.title, business: c.business, endsAt: c.deal.endsAt })} className="btn-primary btn-sm">
                           <Icon name="qr" size={15} /> View code
                         </button>
                       )}

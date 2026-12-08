@@ -8,6 +8,7 @@ import { useCity } from "@/components/City";
 import { api, type ApiError, type Business, type User } from "@/lib/api";
 import { kindLabel } from "@/lib/format";
 import { MERCHANT_PRICE } from "@/lib/site";
+import { track } from "@/lib/track";
 import { toast } from "@/components/ui/Toast";
 import { Icon } from "@/components/ui/Icon";
 import { PageHeader } from "@/components/ui/Primitives";
@@ -50,6 +51,7 @@ export default function ListBusiness() {
   const { city, cities } = useCity();
   const router = useRouter();
   const [kind, setKind] = useState<Business["kind"]>("food_truck");
+  const started = useRef(false);
   const [soon, setSoon] = useState(false);
   const [at, setAt] = useState<[number, number] | null>(null);
   const [locating, setLocating] = useState(false);
@@ -165,13 +167,19 @@ export default function ListBusiness() {
             <p className="font-semibold text-ink">Log in to start</p>
             <p className="text-sm text-ink-2">Use the phone number you use for the business.</p>
           </div>
-          <button onClick={() => withLogin()} className="btn-primary w-full sm:w-auto">Log in to start</button>
+          <button onClick={() => withLogin(undefined, "list")} className="btn-primary w-full sm:w-auto">Log in to start</button>
         </div>
       ) : (
         <form
           ref={formRef}
           noValidate
           className="panel mt-8 p-4 sm:p-6"
+          // counted once, on the first field touched; only the business type, never what is typed
+          onFocusCapture={() => {
+            if (started.current) return;
+            started.current = true;
+            track("list_start", { kind });
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             submit(new FormData(e.currentTarget));
