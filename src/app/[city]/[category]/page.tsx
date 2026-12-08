@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: PageProps<"/[city]/[category]
   const p = await resolve(city, category);
   if (!p) return { title: "Not found", robots: { index: false } };
   const c = copy(p);
-  return pageMeta({ title: c.title, description: `${c.blurb} Updated daily on ${BRAND.name}, ${p.city.name}'s city app.`, path: `/${p.city.slug}/${p.category}` });
+  return pageMeta({ title: c.title, description: `${c.blurb} Updated daily on ${BRAND.name}, ${p.city.name}'s city app.`, path: `/${p.city.slug}/${p.category}`, ownImage: true });
 }
 
 async function Listing({ params }: { params: PageProps<"/[city]/[category]">["params"] }) {

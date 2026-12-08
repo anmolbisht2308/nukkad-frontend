@@ -28,21 +28,34 @@ export const clip = (s: string, n = 158) => {
   return t.length <= n ? t : `${t.slice(0, n - 1).replace(/\s+\S*$/, "")}…`;
 };
 
-/** The site-wide share card (app/opengraph-image.tsx). Segments with their own opengraph-image file override it. */
+/** The site-wide share card (app/opengraph-image.tsx), for pages without a card of their own. */
 const DEFAULT_OG = [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${BRAND.name} ${BRAND.city}` }];
 
 /**
  * Title, description, canonical and share-preview tags for one public page.
  * Every page needs its own: the root layout no longer sets a canonical or og:url, so nothing claims to be the home page.
  */
-export function pageMeta({ title, description, path, shareTitle }: { title: string | { absolute: string }; description: string; path: string; shareTitle?: string }): Metadata {
+export function pageMeta({
+  title,
+  description,
+  path,
+  shareTitle,
+  ownImage = false,
+}: {
+  title: string | { absolute: string };
+  description: string;
+  path: string;
+  shareTitle?: string;
+  /** true when the segment has its own opengraph-image file: an `images` entry here would win over it. */
+  ownImage?: boolean;
+}): Metadata {
   const share = shareTitle ?? (typeof title === "string" ? `${title} · ${BRAND.name}` : title.absolute);
   const desc = clip(description);
   return {
     title,
     description: desc,
     alternates: { canonical: path },
-    openGraph: { type: "website", siteName: BRAND.name, locale: "en_IN", url: path, title: share, description: desc, images: DEFAULT_OG },
+    openGraph: { type: "website", siteName: BRAND.name, locale: "en_IN", url: path, title: share, description: desc, ...(ownImage ? {} : { images: DEFAULT_OG }) },
     twitter: { card: "summary_large_image", title: share, description: desc },
   };
 }

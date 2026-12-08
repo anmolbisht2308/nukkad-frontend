@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: PageProps<"/tournaments/[slug
   ]
     .filter(Boolean)
     .join(" ");
-  return pageMeta({ title: t.title, description, path: `/tournaments/${t.slug}` });
+  return pageMeta({ title: t.title, description, path: `/tournaments/${t.slug}`, ownImage: true });
 }
 
 async function Content({ params }: { params: PageProps<"/tournaments/[slug]">["params"] }) {

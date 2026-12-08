@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<"/events/[slug]">):
   if (!d) return { title: "Not found", robots: { index: false } };
   const e = d.event;
   const description = [`${whenIST(e.startsAt)}${e.venue ? ` at ${e.venue}` : ""}.`, e.price ? `${rupees(e.price)} entry.` : "Free entry.", e.description ?? ""].filter(Boolean).join(" ");
-  return pageMeta({ title: e.title, description, path: `/events/${e.slug}` });
+  return pageMeta({ title: e.title, description, path: `/events/${e.slug}`, ownImage: true });
 }
 
 async function Content({ params }: { params: PageProps<"/events/[slug]">["params"] }) {

@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/play/[slug]">): P
   const { slug } = await params;
   const d = await load(slug).catch(() => null);
   if (!d) return { title: "Not found", robots: { index: false } };
-  return pageMeta({ title: `Book ${d.venue.name}, ${d.venue.area}`, description: describe(d), path: `/play/${d.venue.slug}`, shareTitle: `Book ${d.venue.name} · ${d.venue.area}` });
+  return pageMeta({ title: `Book ${d.venue.name}, ${d.venue.area}`, description: describe(d), path: `/play/${d.venue.slug}`, shareTitle: `Book ${d.venue.name} · ${d.venue.area}`, ownImage: true });
 }
 
 /** "Box cricket and football in DD Puram, Bareilly. From ₹600/hr. …" */
