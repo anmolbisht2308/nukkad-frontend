@@ -28,6 +28,8 @@ import { Icon, WhatsAppIcon } from "@/components/ui/Icon";
 import { BizAvatar, ErrorState, Meta } from "@/components/ui/Primitives";
 
 type Phase = "idle" | "creating" | "paying" | "done";
+/** One booking is at most 2 court-hours (the API allows 2 per venue per day). */
+const MAX_HOURS = 2;
 /** Stable ref callback: moves focus into the confirmation once, when it opens. */
 const focusOnMount = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
 
@@ -97,7 +99,7 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
 
   const freeRun = (start: number) => {
     let n = 0;
-    while (n < 4 && slots.find((s) => s.hour === start + n)?.status === "free") n++;
+    while (n < MAX_HOURS && slots.find((s) => s.hour === start + n)?.status === "free") n++;
     return n;
   };
   const maxHours = selection ? freeRun(selection.start) : 0;
@@ -236,7 +238,7 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
                 <span className="font-medium text-accent-ink">Peak</span> <span className="tabular-nums">{rupees(court.peakPricePerHour)}</span>/hr, {hourLabel(court.peakFrom)}–{hourLabel(court.peakTo)}
               </p>
             )}
-            <p className="hint mt-1">Tap a slot to pick it. Tap the next slot to add an hour.</p>
+            <p className="hint mt-1">Tap a slot to pick it. Tap the next slot to add an hour (up to {MAX_HOURS}).</p>
 
             <div className="mt-4">
               {loadFailed ? (

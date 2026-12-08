@@ -197,6 +197,9 @@ export default function EventView({ initial }: { initial: EventDetail }) {
   const e = d.event;
   const theme = eventTheme[e.kind] ?? { from: "#FF7A1A", to: "#FF2E63" };
   const left = Math.max(0, e.capacity - e.rsvpCount);
+  // read once per mount: a past event takes no RSVPs or stall bookings (the API refuses them too)
+  const [now] = useState(() => Date.now());
+  const ended = new Date(e.endsAt ?? e.startsAt).getTime() <= now;
   const when = `${whenIST(e.startsAt)}${e.endsAt ? ` – ${timeIST(e.endsAt)}` : ""}`;
 
   useEffect(() => {
@@ -217,7 +220,9 @@ export default function EventView({ initial }: { initial: EventDetail }) {
     }, "rsvp");
 
   const rsvpButton = (cls: string) =>
-    d.going ? (
+    ended ? (
+      <span className={`inline-flex min-h-11 items-center rounded-md bg-subtle px-4 text-sm font-medium text-ink-2 ${cls}`}>This event has ended</span>
+    ) : d.going ? (
       <button type="button" onClick={rsvp} className={`btn-secondary ${cls}`}>
         <Icon name="check" size={16} className="text-success" /> You&apos;re going
         <span className="font-normal text-ink-3">· Cancel</span>
@@ -287,7 +292,7 @@ export default function EventView({ initial }: { initial: EventDetail }) {
               </a>
             )}
           </section>
-          <StallMap slug={e.slug} title={e.title} />
+          {!ended && <StallMap slug={e.slug} title={e.title} />}
         </div>
 
         <aside className="space-y-8 md:sticky md:top-20 md:self-start" aria-label="Event details">
@@ -321,7 +326,7 @@ export default function EventView({ initial }: { initial: EventDetail }) {
             </div>
           </div>
 
-          {d.stalls && (
+          {d.stalls && !ended && (
             <a href="#stalls" className="group hidden items-center md:flex gap-3 rounded-lg border border-line bg-surface px-4 py-3 transition-colors hover:bg-subtle">
               <span className="grid size-9 shrink-0 place-items-center rounded-md bg-subtle text-ink-2">
                 <Icon name="truck" size={18} />

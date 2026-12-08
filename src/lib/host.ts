@@ -26,6 +26,8 @@ export type Tournament = {
   theme: Theme;
   teamsCount: number;
   champion?: string;
+  /** false once the start time has passed (the API then also reports status "live") */
+  registrationOpen?: boolean;
 };
 
 export type TeamRef = { _id: string; name: string };

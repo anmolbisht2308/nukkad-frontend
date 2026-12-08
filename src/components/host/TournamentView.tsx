@@ -165,7 +165,8 @@ export default function TournamentView({ initial }: { initial: TournamentDetail 
   const venue = t.venueName ?? t.venue?.name;
   // without live payments, paid entries are taken by the organiser, not online
   const paidOffline = t.entryFee > 0 && !PAYMENTS_LIVE;
-  const canRegister = !data.myTeam?.paid && t.status === "registration" && !full && !paidOffline;
+  const regOpen = t.status === "registration" && t.registrationOpen !== false;
+  const canRegister = !data.myTeam?.paid && regOpen && !full && !paidOffline;
   const register = () => withLogin(() => setOpen(true));
 
   const regNote = data.myTeam?.paid ? (
@@ -173,12 +174,12 @@ export default function TournamentView({ initial }: { initial: TournamentDetail 
       <Icon name="check" size={16} />
       {data.myTeam.name} is registered
     </p>
-  ) : t.status === "registration" && !full && paidOffline ? (
+  ) : regOpen && !full && paidOffline ? (
     <p className="rounded-md bg-subtle px-3 py-2.5 text-sm text-ink-2">
       <span className="font-semibold text-ink">Entry {rupees(t.entryFee)}, paid to the organiser.</span> Online registration for paid tournaments opens soon. Share this page with your team so you&apos;re ready.
     </p>
   ) : !canRegister ? (
-    <p className="rounded-md bg-subtle px-3 py-2.5 text-sm font-medium text-ink-2">{t.status === "registration" ? "All spots taken" : "Registrations closed"}</p>
+    <p className="rounded-md bg-subtle px-3 py-2.5 text-sm font-medium text-ink-2">{regOpen ? "All spots taken" : "Registrations closed"}</p>
   ) : null;
 
   const organiserLink = data.isOrganizer && (

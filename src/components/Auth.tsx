@@ -236,7 +236,14 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
       setDevCode(r.devCode ?? null);
       setStep("code");
     } catch (e) {
-      setErr((e as ApiError).message);
+      const x = e as ApiError;
+      // phone login was switched off on the API: hide the form and point to Google if it's there
+      if (x.code === "otp_off") {
+        setCfg((c) => ({ ...(c ?? LEGACY), otp: false }));
+        setGErr(googleOn ? "Phone login isn't available right now. Continue with Google instead." : null);
+        return;
+      }
+      setErr(x.message);
     } finally {
       setBusy(false);
     }
