@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api, type Business } from "@/lib/api";
 import { kindLabel, mapsLink, timeIST, whenIST } from "@/lib/format";
 import { eventTheme, type EventDetail, type Stall } from "@/lib/host";
-import { pay, rupees, type PaymentOrder } from "@/lib/pay";
+import { pay, PAYMENTS_LIVE, rupees, type PaymentOrder } from "@/lib/pay";
 import { ShareButtons } from "@/components/ui/Share";
 import { Icon } from "@/components/ui/Icon";
 import { ErrorState, Meta } from "@/components/ui/Primitives";
@@ -57,7 +57,7 @@ function StallMap({ slug, title }: { slug: string; title: string }) {
   const free = stalls.filter((s) => s.status === "available").length;
 
   const book = async () => {
-    if (!picked || !biz) return;
+    if (!picked || !biz || (picked.price > 0 && !PAYMENTS_LIVE)) return;
     setBusy(true);
     try {
       const r = await api<{ stall: Stall; order?: PaymentOrder }>(`/api/host/stalls/${picked._id}/book`, { body: { businessId: biz } });
@@ -158,7 +158,11 @@ function StallMap({ slug, title }: { slug: string; title: string }) {
             <p className="font-semibold text-ink">
               Stall {picked.label} · <span className="capitalize">{picked.size}</span> · <span className="tabular-nums">{rupees(picked.price)}</span>
             </p>
-            {isMerchant ? (
+            {picked.price > 0 && !PAYMENTS_LIVE ? (
+              <p className="mt-1 text-sm text-ink-2">
+                Paid stalls can&apos;t be booked on Nukkad yet. Talk to the organiser to hold this one; you pay them directly. Free stalls book here as usual.
+              </p>
+            ) : isMerchant ? (
               <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="min-w-0 flex-1">
                   <label htmlFor="stall-biz" className="label">

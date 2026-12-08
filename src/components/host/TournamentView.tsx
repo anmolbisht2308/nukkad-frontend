@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { whenIST, timeIST } from "@/lib/format";
 import { roundName, statusLabel, type Match, type TournamentDetail, type TournamentStatus } from "@/lib/host";
-import { rupees } from "@/lib/pay";
+import { PAYMENTS_LIVE, rupees } from "@/lib/pay";
 import { ShareButtons } from "@/components/ui/Share";
 import { Icon } from "@/components/ui/Icon";
 import { EmptyState, Meta } from "@/components/ui/Primitives";
@@ -162,13 +162,19 @@ export default function TournamentView({ initial }: { initial: TournamentDetail 
   const spotsLeft = Math.max(0, t.maxTeams - t.teamsCount);
   const byRound = Array.from({ length: rounds }, (_, i) => matches.filter((m) => m.round === i + 1 && !m.bye));
   const venue = t.venueName ?? t.venue?.name;
-  const canRegister = !data.myTeam?.paid && t.status === "registration" && !full;
+  // without live payments, paid entries are taken by the organiser, not online
+  const paidOffline = t.entryFee > 0 && !PAYMENTS_LIVE;
+  const canRegister = !data.myTeam?.paid && t.status === "registration" && !full && !paidOffline;
   const register = () => withLogin(() => setOpen(true));
 
   const regNote = data.myTeam?.paid ? (
     <p className="flex items-center gap-2 rounded-md bg-success-soft px-3 py-2.5 text-sm font-medium text-success">
       <Icon name="check" size={16} />
       {data.myTeam.name} is registered
+    </p>
+  ) : t.status === "registration" && !full && paidOffline ? (
+    <p className="rounded-md bg-subtle px-3 py-2.5 text-sm text-ink-2">
+      <span className="font-semibold text-ink">Entry {rupees(t.entryFee)}, paid to the organiser.</span> Online registration for paid tournaments opens soon. Share this page with your team so you&apos;re ready.
     </p>
   ) : !canRegister ? (
     <p className="rounded-md bg-subtle px-3 py-2.5 text-sm font-medium text-ink-2">{t.status === "registration" ? "All spots taken" : "Registrations closed"}</p>

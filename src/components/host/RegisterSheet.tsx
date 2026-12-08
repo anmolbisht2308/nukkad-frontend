@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { Tournament } from "@/lib/host";
-import { pay, rupees, type PaymentOrder } from "@/lib/pay";
+import { pay, PAYMENTS_LIVE, rupees, type PaymentOrder } from "@/lib/pay";
 import { ModalEffects } from "@/components/ui/overlay";
 import { Icon } from "@/components/ui/Icon";
 
@@ -27,6 +27,7 @@ function Sheet({ t, onClose, onDone }: { t: Tournament; onClose: () => void; onD
     setErr(null);
     const filled = players.filter((p) => p.name.trim());
     if (filled.length < t.teamSize) return setErr(`Add at least ${t.teamSize} player${t.teamSize > 1 ? "s" : ""}`);
+    if (t.entryFee > 0 && !PAYMENTS_LIVE) return setErr("Paid entries can't be taken online yet. Pay the organiser directly.");
     setStep("paying");
     try {
       const r = await api<{ team: { _id: string; paid: boolean }; order?: PaymentOrder }>(`/api/host/tournaments/${t.slug}/register`, {

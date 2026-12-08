@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { mapsLink } from "@/lib/format";
-import { pay, rupees } from "@/lib/pay";
+import { pay, PAYMENTS_LIVE, rupees } from "@/lib/pay";
 import {
   dateChip,
   hourLabel,
@@ -65,7 +65,8 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
   const [avail, setAvail] = useState<Availability | null>(null);
   const [availErr, setAvailErr] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
-  const [payMode, setPayMode] = useState<"online" | "venue">("online");
+  // pay at the venue is the default; online is offered only once real payments are switched on
+  const [payMode, setPayMode] = useState<"online" | "venue">("venue");
   const [friends, setFriends] = useState<{ name: string; phone: string }[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
   const [err, setErr] = useState<string | null>(null);
@@ -338,14 +339,25 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
                 {/* payment */}
                 <div role="group" aria-labelledby="pay-h" className="border-t border-line pt-4">
                   <p id="pay-h" className="mb-2 text-sm font-medium text-ink">Payment</p>
-                  <div className="segmented grid w-full grid-cols-2">
-                    {(["online", "venue"] as const).map((m) => (
-                      <button key={m} type="button" aria-pressed={payMode === m} onClick={() => setPayMode(m)} className="min-h-10">
-                        {m === "online" ? "Pay now (UPI)" : "Pay at venue"}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="hint">{payMode === "online" ? "Pay securely now; the slot is confirmed instantly." : "Your slot is held; pay at the counter before you play."}</p>
+                  {PAYMENTS_LIVE ? (
+                    <>
+                      <div className="segmented grid w-full grid-cols-2">
+                        {(["venue", "online"] as const).map((m) => (
+                          <button key={m} type="button" aria-pressed={payMode === m} onClick={() => setPayMode(m)} className="min-h-10">
+                            {m === "online" ? "Pay now (UPI)" : "Pay at venue"}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="hint">{payMode === "online" ? "Pay securely now; the slot is confirmed instantly." : "Your slot is held; pay at the counter before you play."}</p>
+                    </>
+                  ) : (
+                    <p className="flex items-start gap-2 rounded-md bg-subtle px-3 py-2.5 text-sm text-ink-2">
+                      <Icon name="store" size={16} className="mt-0.5 shrink-0 text-ink-3" />
+                      <span>
+                        <span className="font-semibold text-ink">Pay at the venue.</span> Your slot is held for you; pay at the counter before you play. Nothing is charged online.
+                      </span>
+                    </p>
+                  )}
                   {!user && <p className="hint">You&apos;ll log in with your phone number first.</p>}
                 </div>
               </div>
