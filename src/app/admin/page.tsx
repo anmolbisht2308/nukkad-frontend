@@ -8,6 +8,7 @@ import { kindLabel, whenIST } from "@/lib/format";
 import { toast } from "@/components/ui/Toast";
 import { Icon, WhatsAppIcon } from "@/components/ui/Icon";
 import { BizAvatar, EmptyState, ErrorState, PageHeader, Segmented } from "@/components/ui/Primitives";
+import { Numbers } from "@/components/admin/Numbers";
 
 type Row = Business & { createdAt: string; owner?: { name?: string; phone?: string } };
 type Status = "pending" | "live" | "rejected";
@@ -77,6 +78,11 @@ export default function Admin() {
   const [sendingBack, setSendingBack] = useState<string | null>(null);
   const [acting, setActing] = useState<string | null>(null);
   const isAdmin = user?.role === "admin";
+  // two views: Listings (default) and Numbers. The Monday digest links to /admin?tab=numbers.
+  const [view, setView] = useState<"listings" | "numbers">("listings");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "numbers") void Promise.resolve().then(() => setView("numbers"));
+  }, []);
 
   const load = useCallback(
     (t: Status) =>
@@ -93,8 +99,8 @@ export default function Admin() {
     []
   );
   useEffect(() => {
-    if (isAdmin) load(tab);
-  }, [isAdmin, tab, load]);
+    if (isAdmin && view === "listings") load(tab);
+  }, [isAdmin, tab, load, view]);
 
   const switchTab = (t: Status) => {
     if (t === tab) return;
@@ -132,7 +138,32 @@ export default function Admin() {
 
   return (
     <main className="page">
-      <PageHeader eyebrow="Nukkad admin" title="Listings" description="Check every self-listed business before the city sees it." />
+      <PageHeader
+        eyebrow="Nukkad admin"
+        title={view === "numbers" ? "Numbers" : "Listings"}
+        description={view === "numbers" ? "This week in the city: verified visits, merchants, channels and funnels." : "Check every self-listed business before the city sees it."}
+      />
+      <Segmented
+        className="mt-6"
+        label="Admin section"
+        value={view}
+        onChange={(v) => {
+          setView(v);
+          try {
+            window.history.replaceState(window.history.state, "", v === "numbers" ? "/admin?tab=numbers" : "/admin");
+          } catch {}
+        }}
+        options={[
+          { value: "listings", label: "Listings" },
+          { value: "numbers", label: "Numbers" },
+        ]}
+      />
+      {view === "numbers" ? (
+        <div className="mt-6">
+          <Numbers />
+        </div>
+      ) : (
+      <>
       <Segmented
         className="mt-6"
         label="Listing status"
@@ -240,6 +271,8 @@ export default function Admin() {
           </ul>
         )}
       </div>
+      </>
+      )}
     </main>
   );
 }
