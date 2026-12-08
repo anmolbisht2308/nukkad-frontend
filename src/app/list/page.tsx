@@ -7,6 +7,7 @@ import { useAuth } from "@/components/Auth";
 import { useCity } from "@/components/City";
 import { api, type ApiError, type Business, type User } from "@/lib/api";
 import { kindLabel } from "@/lib/format";
+import { MERCHANT_PRICE } from "@/lib/site";
 import { toast } from "@/components/ui/Toast";
 import { Icon } from "@/components/ui/Icon";
 import { PageHeader } from "@/components/ui/Primitives";
@@ -297,7 +298,7 @@ export default function ListBusiness() {
               </p>
             )}
             <button disabled={busy} className="btn-primary btn-lg w-full">{busy ? "Sending…" : "Send for approval"}</button>
-            <p className="mt-3 text-center text-xs text-ink-3">Free to list. We check every listing, usually within a day. You pay only if you choose to run paid promotions.</p>
+            <p className="mt-3 text-center text-xs text-ink-3">{MERCHANT_PRICE.line} We check every listing, usually within a day.</p>
           </div>
         </form>
       )}

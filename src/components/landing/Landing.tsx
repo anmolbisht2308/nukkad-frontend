@@ -5,6 +5,7 @@ import { motion, useReducedMotion, useScroll, useSpring, useTransform, type Moti
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, type Business, type Deal, type Feed } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
+import { MERCHANT_PRICE } from "@/lib/site";
 import { useLang } from "@/components/Lang";
 import { Icon } from "@/components/ui/Icon";
 import { LiveStrip, liveLines } from "@/components/ui/LiveStrip";
@@ -18,7 +19,13 @@ type Stats = { live: number; businesses: number; deals: number; events: number; 
 
 const HERO = {
   en: {
-    eyebrow: (n: number) => (n > 0 ? `${BRAND.name} ${BRAND.city} · ${n} food truck${n > 1 ? "s" : ""} parked right now` : `${BRAND.name} ${BRAND.city} · the city, live`),
+    // never a zero as the headline: live trucks if any, else how many places are listed, else just the name
+    eyebrow: (s: Stats | null | undefined) =>
+      s?.live
+        ? `${BRAND.name} ${BRAND.city} · ${s.live} food truck${s.live > 1 ? "s" : ""} parked right now`
+        : s?.businesses
+          ? `${BRAND.name} ${BRAND.city} · ${s.businesses} place${s.businesses > 1 ? "s" : ""} to try`
+          : `${BRAND.name} ${BRAND.city}`,
     title: "Your city, live.",
     pitch: "Food trucks parked tonight, shops opening this week, turfs to book and games to join. Everything happening at the corner, on your phone.",
     primary: "See what's on tonight",
@@ -26,7 +33,7 @@ const HERO = {
     hint: "Scroll: tonight is dropping in",
   },
   hi: {
-    eyebrow: (n: number) => (n > 0 ? `नुक्कड़ बरेली · अभी ${n} फ़ूड ट्रक लगे हैं` : `नुक्कड़ बरेली · शहर, लाइव`),
+    eyebrow: (s: Stats | null | undefined) => (s?.live ? `नुक्कड़ बरेली · अभी ${s.live} फ़ूड ट्रक लगे हैं` : s?.businesses ? `नुक्कड़ बरेली · ${s.businesses} जगहें` : "नुक्कड़ बरेली"),
     title: "आपका शहर, लाइव।",
     pitch: "आज रात कहाँ फ़ूड ट्रक लगे हैं, इस हफ़्ते कौन-सी दुकानें खुल रही हैं, टर्फ़ बुकिंग और गेम्स। नुक्कड़ की हर बात, आपके फ़ोन पर।",
     primary: "आज रात क्या है, देखें",
@@ -74,8 +81,9 @@ function StreetHero({ stats }: { stats: Stats | null | undefined }) {
         {/* copy + actions */}
         <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pt-[calc(3.5rem+env(safe-area-inset-top)+1.25rem)] sm:px-6 md:pt-24 lg:px-8">
           <p className="inline-flex items-center gap-2 text-sm font-medium text-ink-2">
-            <span className="live-dot" />
-            {c.eyebrow(stats?.live ?? 0)}
+            {/* the pulsing dot means something is live right now, so it only shows when it's true */}
+            {!!stats?.live && <span className="live-dot" />}
+            {c.eyebrow(stats)}
           </p>
           <h1 id="hero-title" className="mt-2 max-w-xl font-display text-[clamp(2.25rem,6vw,4rem)] leading-[1] text-ink">
             <span className="sr-only">{BRAND.name} {BRAND.city}: </span>
@@ -250,7 +258,7 @@ const steps = [
   { when: "D-3", text: "Reminders and early-bird coupons for everyone waiting" },
   { when: "D-day", text: "First-100 coupons and a pin on the city map" },
   { when: "D+7", text: "Verified reviews and a second-visit coupon" },
-  { when: "D+30", text: "Footfall, coupons used and cost per customer" },
+  { when: "D+30", text: "Footfall and coupons used, deal by deal" },
 ];
 
 function ForShops() {
@@ -262,10 +270,10 @@ function ForShops() {
           <h2 id="business-title" className="mt-3 font-display leading-[0.95]" style={{ fontSize: "clamp(2.75rem, 7vw, 5rem)" }}>
             Opening a shop? We run the launch.
           </h2>
-          <p className="mt-5 max-w-md text-lg">You pay only when a customer actually walks in: they show a Nukkad coupon at your counter, you scan it, it counts.</p>
+          <p className="mt-5 max-w-md text-lg">See who actually walks in: customers show a Nukkad coupon at your counter, you enter the code, it counts.</p>
           <p className="mt-6 inline-flex items-baseline gap-2 border-2 border-ink px-4 py-2" style={{ background: STREET.paper }}>
-            <span className="font-display text-4xl">₹5–20</span>
-            <span className="font-semibold">per customer who walks in</span>
+            <span className="font-display text-4xl">{MERCHANT_PRICE.headline}</span>
+            <span className="font-semibold">{MERCHANT_PRICE.detail}</span>
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/list" className="btn-primary btn-lg">
@@ -320,7 +328,7 @@ function Waitlist() {
             </span>
             <div>
               <p className="text-lg font-semibold">You&apos;re #{done.toLocaleString("en-IN")} on the list</p>
-              <p className="mt-0.5 text-ink-2">We&apos;ll WhatsApp you before launch.</p>
+              <p className="mt-0.5 text-ink-2">We&apos;ll message you on WhatsApp about launch-week deals near you.</p>
             </div>
           </div>
         ) : (

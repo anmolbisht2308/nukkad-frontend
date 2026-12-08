@@ -6,7 +6,10 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://nukkad.anm
 // Brand + city first: people search "nukkad bareilly", and several local shops share the name.
 export const SITE_TITLE = `${BRAND.name} ${BRAND.city}: food trucks, deals, turf booking & events`;
 export const SITE_DESCRIPTION =
-  `What's on in ${BRAND.city} right now: food trucks parked tonight, new shops opening, QR deals, turf and court booking, tournaments and events. Free, in English and Hindi.`;
+  `What's on in ${BRAND.city}: food trucks, new shops opening, QR deals, turf and court booking, tournaments and events. Free to use.`;
+
+/** The one pricing line for merchants, used on the landing page and /list so they never disagree. */
+export const MERCHANT_PRICE = { headline: "Free", detail: "for launch merchants", line: "Free for launch merchants." } as const;
 
 /** Categories that get their own landing page per city: /bareilly/food-trucks etc. */
 export const CATEGORIES = {

@@ -10,13 +10,15 @@ export function liveLines(f: Feed) {
   return [
     ...f.liveTrucks.map((b) => `${b.name} · live · ${b.live?.spot ?? b.area}`),
     ...f.deals.slice(0, 5).map((d) => `${d.title}${biz(d) ? ` at ${biz(d)!.name}` : ""}`),
-    ...f.events.map((e) => `${e.title}: ${e.rsvpCount} going`),
+    ...f.events.map((e) => (e.rsvpCount > 0 ? `${e.title}: ${e.rsvpCount} going` : e.title)),
     ...f.comingSoon.map((b) => `${b.name} opens soon in ${b.area}`),
   ];
 }
 
 export function LiveStrip({ lines }: { lines: string[] | undefined }) {
-  const items = lines?.length ? lines : [`Live in ${BRAND.city}`, "Food trucks", "Deals", "Turf booking", "Tournaments", "Events"];
+  const live = !!lines?.length;
+  // with nothing in the feed, the strip lists what Nukkad does; it never claims something is live
+  const items = live ? lines : [`${BRAND.name} ${BRAND.city}`, "Food trucks", "Deals", "Turf booking", "Tournaments", "Events"];
   const row = (hidden: boolean) => (
     <ul aria-hidden={hidden || undefined} className="flex shrink-0 items-center">
       {items.map((t, i) => (
@@ -28,7 +30,7 @@ export function LiveStrip({ lines }: { lines: string[] | undefined }) {
     </ul>
   );
   return (
-    <section aria-label="Live in the city right now" className="overflow-hidden border-y-2 border-ink bg-accent py-3 text-ink">
+    <section aria-label={live ? "Happening in the city now" : `What's on ${BRAND.name}`} className="overflow-hidden border-y-2 border-ink bg-accent py-3 text-ink">
       <div className="marquee flex w-max hover:[animation-play-state:paused]">
         {row(false)}
         {row(true)}
