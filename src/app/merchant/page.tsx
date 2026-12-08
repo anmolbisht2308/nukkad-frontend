@@ -42,6 +42,33 @@ const SPOTS: { label: string; c: [number, number] }[] = [
   { label: "Gandhi Udyan gate", c: [79.4262, 28.3626] },
 ];
 
+const GPS = "__gps"; // "Somewhere else": the phone's location, with a spot name the merchant types
+
+/** The last place this business went live, so the next time is one tap. Kept on this phone only. */
+type LastLive = { spot: string; c: [number, number]; hours: number };
+const lastKey = (id: string) => `nukkad.lastLive.${id}`;
+function readLast(id: string): LastLive | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(lastKey(id)) ?? "null") as LastLive | null;
+    return v && typeof v.spot === "string" && Array.isArray(v.c) && v.c.length === 2 ? v : null;
+  } catch {
+    return null;
+  }
+}
+function saveLast(id: string, v: LastLive) {
+  try {
+    localStorage.setItem(lastKey(id), JSON.stringify(v));
+  } catch {}
+}
+
+/** One read of the phone's location, as [lng, lat]. */
+const here = () =>
+  new Promise<[number, number]>((resolve, reject) =>
+    navigator.geolocation
+      ? navigator.geolocation.getCurrentPosition((p) => resolve([p.coords.longitude, p.coords.latitude]), reject, { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 })
+      : reject(new Error("no geolocation"))
+  );
+
 const isPublic = (b: Business) => !b.status || b.status === "live";
 
 /* ───────── listing status & details ───────── */
@@ -313,7 +340,10 @@ export default function Merchant() {
   const [redeem, setRedeem] = useState<{ ok: boolean; msg: string; code: string } | null>(null);
   const [redeeming, setRedeeming] = useState(false);
   const [spot, setSpot] = useState(SPOTS[0].label);
+  const [customSpot, setCustomSpot] = useState("");
   const [hours, setHours] = useState(4);
+  const [going, setGoing] = useState(false);
+  const [, setLastTick] = useState(0); // re-read the remembered spot after saving it
   const [deal, setDeal] = useState({ title: "", description: "", limit: 100, days: 7 });
   const [publishing, setPublishing] = useState(false);
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
@@ -357,19 +387,41 @@ export default function Merchant() {
     api<Stats>(`/api/merchant/businesses/${sel}/stats`).then(setStats).catch(() => {});
   }, [sel, allowed]);
 
-  const goLive = async (coords?: [number, number]) => {
+  /** The spot name and the map pin always travel together: a listed spot uses its own pin, and GPS is only used with a name typed for it. */
+  const goLive = async (at: LastLive) => {
     if (!biz) return;
-    const c = coords ?? SPOTS.find((s) => s.label === spot)!.c;
-    await api(`/api/merchant/businesses/${biz._id}/live`, { body: { lng: c[0], lat: c[1], spot, hours } });
-    await loadAll();
-    toast.success("You're live!", { emoji: "📍", description: "Followers got a ping with where you are." });
+    setGoing(true);
+    try {
+      await api(`/api/merchant/businesses/${biz._id}/live`, { body: { lng: at.c[0], lat: at.c[1], spot: at.spot, hours: at.hours } });
+      saveLast(biz._id, at);
+      setLastTick((x) => x + 1);
+      await loadAll();
+      toast.success("You're live!", { emoji: "📍", description: `Followers got a ping: ${at.spot}.` });
+    } catch (x) {
+      toast.error(x);
+    } finally {
+      setGoing(false);
+    }
   };
 
-  const useGps = () =>
-    navigator.geolocation.getCurrentPosition(
-      (p) => goLive([p.coords.longitude, p.coords.latitude]),
-      () => toast.error("Couldn't get your location", { description: "Pick a spot from the list instead." })
-    );
+  const goLiveFromForm = async () => {
+    if (spot !== GPS) {
+      const listed = SPOTS.find((s) => s.label === spot);
+      if (listed) await goLive({ spot: listed.label, c: listed.c, hours });
+      return;
+    }
+    const name = customSpot.trim();
+    if (name.length < 2) return toast.error("Name this spot", { description: "e.g. Outside City Mall, so followers can find you." });
+    setGoing(true);
+    let c: [number, number];
+    try {
+      c = await here();
+    } catch {
+      setGoing(false);
+      return toast.error("Couldn't get your location", { description: "Allow location for this site, or pick a spot from the list." });
+    }
+    await goLive({ spot: name.slice(0, 80), c, hours });
+  };
 
   if (ready && !user)
     return (
@@ -387,6 +439,8 @@ export default function Merchant() {
   const hasVenue = items.some((b) => b.kind === "sports_venue");
   const isTruck = biz && isPublic(biz) && (biz.kind === "food_truck" || biz.kind === "street_stall");
   const comingSoon = biz?.opening.status === "coming_soon";
+  // read on every render (this part only renders in the browser), so it updates right after going live
+  const lastLive = biz && isTruck ? readLast(biz._id) : null;
 
   // ── loading / error / no business ──
   if (!ready || !loaded || items.length === 0)
@@ -561,14 +615,34 @@ export default function Merchant() {
                 </div>
               ) : (
                 <div className="mt-3 space-y-4">
+                  {lastLive && (
+                    <div className="space-y-2 border-b border-line pb-4">
+                      <button type="button" disabled={going} onClick={() => goLive(lastLive)} className="btn-primary btn-lg w-full">
+                        <Icon name="truck" size={18} />
+                        {going ? "Going live…" : "Go live again"}
+                      </button>
+                      <p className="text-center text-sm text-ink-2">
+                        At <span className="font-semibold text-ink">{lastLive.spot}</span> for {lastLive.hours} hours, same as last time
+                      </p>
+                      <p className="pt-2 text-xs font-medium text-ink-3">Somewhere else today?</p>
+                    </div>
+                  )}
                   <div>
                     <label htmlFor="live-spot" className="label">Spot</label>
                     <select id="live-spot" value={spot} onChange={(e) => setSpot(e.target.value)} className="input">
                       {SPOTS.map((s) => (
-                        <option key={s.label}>{s.label}</option>
+                        <option key={s.label} value={s.label}>{s.label}</option>
                       ))}
+                      <option value={GPS}>Somewhere else (use my location)</option>
                     </select>
                   </div>
+                  {spot === GPS && (
+                    <div>
+                      <label htmlFor="live-custom" className="label">Name this spot</label>
+                      <input id="live-custom" value={customSpot} onChange={(e) => setCustomSpot(e.target.value)} maxLength={80} placeholder="e.g. Outside City Mall" className="input" />
+                      <p className="hint">Followers see this name. The map pin comes from your phone&apos;s location.</p>
+                    </div>
+                  )}
                   <div>
                     <div className="flex items-baseline justify-between">
                       <label htmlFor="live-hours" className="label">Serving for</label>
@@ -576,14 +650,10 @@ export default function Merchant() {
                     </div>
                     <input id="live-hours" type="range" min={1} max={10} value={hours} onChange={(e) => setHours(Number(e.target.value))} className="h-10 w-full accent-ink" />
                   </div>
-                  <div className="flex gap-2">
-                    <button onClick={() => goLive().catch((x) => toast.error(x))} className="btn-primary flex-1">
-                      <Icon name="truck" size={16} /> Go live here
-                    </button>
-                    <button onClick={useGps} className="btn-secondary" aria-label="Go live at my GPS location">
-                      <Icon name="navigation" size={16} /> GPS
-                    </button>
-                  </div>
+                  <button type="button" disabled={going} onClick={goLiveFromForm} className={`${lastLive ? "btn-secondary" : "btn-primary"} w-full`}>
+                    <Icon name={spot === GPS ? "navigation" : "truck"} size={16} />
+                    {going ? "Going live…" : spot === GPS ? "Go live at my location" : "Go live here"}
+                  </button>
                 </div>
               )}
             </section>
