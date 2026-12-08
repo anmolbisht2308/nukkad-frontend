@@ -105,7 +105,7 @@ export type Claim = {
   deal: Pick<Deal, "_id" | "title" | "description" | "endsAt">;
   business: Pick<Business, "_id" | "slug" | "name" | "emoji" | "theme" | "area">;
 };
-export type User = { id: string; phone: string; name?: string; role: "user" | "merchant" | "organizer" | "admin"; hasPin?: boolean };
+export type User = { id: string; phone?: string; email?: string; contactPhone?: string; name?: string; role: "user" | "merchant" | "organizer" | "admin"; hasPin?: boolean };
 export type Review = { _id: string; rating: number; text?: string; visit: "coupon" | "booking"; reply?: { text: string; at: string }; at: string; by: string; mine: boolean };
 export type Feed = { liveTrucks: Business[]; newOpenings: Business[]; comingSoon: Business[]; deals: Deal[]; events: Event[] };
 

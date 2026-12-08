@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, ApiError, type User } from "@/lib/api";
 import { mapsLink } from "@/lib/format";
 import { pay, PAYMENTS_LIVE, rupees } from "@/lib/pay";
 import {
@@ -61,7 +61,14 @@ function SlotButton({ s, picked, onTap }: { s: Slot; picked: boolean; onTap: () 
 }
 
 export default function BookingView({ venue, courts }: { venue: Venue; courts: Court[] }) {
-  const { user, withLogin } = useAuth();
+  const { user, withLogin, updateUser } = useAuth();
+  // Google accounts have no phone; the venue needs a number to reach the player, so ask once
+  const [contact, setContact] = useState("");
+  const userRef = useRef(user);
+  useEffect(() => {
+    userRef.current = user;
+  });
+  const needsContact = !!user && !user.phone && !user.contactPhone;
   const days = useMemo(() => nextDays(7), []);
   const [date, setDate] = useState(days[0]);
   const [courtId, setCourtId] = useState(courts[0]?._id ?? "");
@@ -127,6 +134,17 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
     withLogin(async () => {
       if (!selection || !court) return;
       setErr(null);
+      const u = userRef.current;
+      if (u && !u.phone && !u.contactPhone) {
+        const digits = contact.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
+        if (!/^[6-9]\d{9}$/.test(digits)) return setErr("Add a 10-digit mobile number the venue can call about this booking.");
+        try {
+          const r = await api<{ user: Partial<User> }>("/api/auth/me", { method: "PATCH", body: { contactPhone: digits } });
+          updateUser({ ...u, ...r.user, contactPhone: r.user.contactPhone ?? digits });
+        } catch (e) {
+          return setErr((e as ApiError).message);
+        }
+      }
       setPhase("creating");
       try {
         const split = friends.filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), phone: f.phone.trim() || undefined }));
@@ -363,7 +381,16 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
                       </span>
                     </p>
                   )}
-                  {!user && <p className="hint">You&apos;ll log in with your phone number first.</p>}
+                  {!user && <p className="hint">You&apos;ll log in first.</p>}
+                  {needsContact && (
+                    <div className="mt-3">
+                      <label htmlFor="bk-contact" className="label">
+                        Your phone number
+                      </label>
+                      <input id="bk-contact" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="10-digit mobile" value={contact} onChange={(e) => setContact(e.target.value)} className="input" />
+                      <p className="hint">Only the venue sees it, to reach you about your booking. Saved to your account.</p>
+                    </div>
+                  )}
                 </div>
               </div>
 

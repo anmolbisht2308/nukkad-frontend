@@ -137,7 +137,8 @@ function AccountMenu({ dark }: { dark: boolean }) {
       : []),
     ...(user.role === "user" ? [{ items: [{ href: "/list", label: "List your business", icon: "plus" as IconName }] }] : []),
   ];
-  const initial = (user.name ?? user.phone).trim().slice(0, 1).toUpperCase();
+  // Google accounts have no login phone; fall back to the email
+  const initial = (user.name || user.email || user.phone || "?").trim().slice(0, 1).toUpperCase();
   return (
     <div ref={ref} className="relative">
       <button
@@ -153,7 +154,7 @@ function AccountMenu({ dark }: { dark: boolean }) {
           <motion.div {...menuMotion} className="absolute right-0 top-12 z-50 w-64 md:top-10 rounded-lg border border-line bg-surface p-1 text-ink shadow-pop">
             <div className="px-2.5 py-2">
               <p className="truncate text-sm font-semibold">{user.name ?? "Your account"}</p>
-              <p className="text-xs text-ink-3">+91 {user.phone}</p>
+              {(user.phone || user.email) && <p className="truncate text-xs text-ink-3">{user.phone ? `+91 ${user.phone}` : user.email}</p>}
             </div>
             {groups.map((g, gi) => (
               <div key={gi} className="border-t border-line py-1">

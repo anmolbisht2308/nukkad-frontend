@@ -17,6 +17,8 @@ type Ctx = {
   logout: () => void;
   /** Store a new token and user, e.g. after listing a business turns the account into a business account. */
   setSession: (token: string, user: User) => void;
+  /** Replace the user after a profile change (same token), e.g. a contact phone added. */
+  updateUser: (user: User) => void;
 };
 
 const AuthCtx = createContext<Ctx | null>(null);
@@ -63,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthCtx.Provider value={{ user, ready, withLogin, logout, setSession }}>
+    <AuthCtx.Provider value={{ user, ready, withLogin, logout, setSession, updateUser: setUser }}>
       {children}
       <LoginSheet
         open={open}
