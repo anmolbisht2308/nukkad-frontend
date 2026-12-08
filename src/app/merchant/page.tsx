@@ -7,6 +7,7 @@ import Link from "next/link";
 import { api, assetUrl, ApiError, isLive, type Business, type Deal } from "@/lib/api";
 import { kindLabel, untilIST, whenIST } from "@/lib/format";
 import { toast } from "@/components/ui/Toast";
+import { ShareButtons } from "@/components/ui/Share";
 import { Icon, WhatsAppIcon } from "@/components/ui/Icon";
 import { BizAvatar, EmptyState, ErrorState, PageHeader, SectionHeader, Stars } from "@/components/ui/Primitives";
 
@@ -598,6 +599,15 @@ export default function Merchant() {
                     <span className="live-dot" /> Live at {biz.live?.spot}
                   </p>
                   <p className="mt-0.5 text-sm text-ink-3">{biz.live?.until && `Showing on the map ${untilIST(biz.live.until)}`}</p>
+                  <div className="mt-4 rounded-md bg-subtle p-3">
+                    <p className="mb-2 text-sm font-medium text-ink">Tell your customers where you are</p>
+                    <ShareButtons
+                      what="live"
+                      path={`/b/${biz.slug}`}
+                      text={`📍 ${biz.name} is open at ${biz.live?.spot}${biz.live?.until ? ` ${untilIST(biz.live.until)}` : ""}. Come by! Deals and directions on Nukkad:`}
+                    />
+                    <p className="hint">Post it to your WhatsApp Status too: tap Share, then pick WhatsApp &gt; My status.</p>
+                  </div>
                   <button
                     onClick={async () => {
                       try {

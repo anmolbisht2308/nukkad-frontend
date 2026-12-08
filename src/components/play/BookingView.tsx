@@ -22,6 +22,7 @@ import {
 } from "@/lib/play";
 import { useAuth } from "../Auth";
 import { ModalEffects } from "@/components/ui/overlay";
+import { ShareButtons } from "@/components/ui/Share";
 import { Icon, WhatsAppIcon } from "@/components/ui/Icon";
 import { BizAvatar, ErrorState, Meta } from "@/components/ui/Primitives";
 
@@ -429,7 +430,11 @@ export default function BookingView({ venue, courts }: { venue: Venue; courts: C
                   </div>
                 )}
               </dl>
-              <div className="mt-5 space-y-2">
+              <div className="mt-5">
+                <p className="mb-2 text-sm font-medium text-ink">Tell your team</p>
+                <ShareButtons what="booking" path={`/play/${venue.slug}`} text={`Booked ${venue.name}: ${done.label}. Coming? 🏏`} />
+              </div>
+              <div className="mt-4 space-y-2">
                 {done.share < done.amount && (
                   <a href={whatsappShare(`Booked ${done.label} at ${venue.name} 🏟️ Your share is ${rupees(done.share)}. Send it to me on UPI 🙏`)} target="_blank" rel="noreferrer" className="btn-secondary w-full">
                     <WhatsAppIcon size={18} className="text-[#128C7E]" />

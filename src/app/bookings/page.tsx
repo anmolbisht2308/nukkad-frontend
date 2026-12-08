@@ -8,6 +8,7 @@ import { mapsLink } from "@/lib/format";
 import { rupees } from "@/lib/pay";
 import { hourLabel, longDate, rangeLabel, SPORT_META, whatsappShare, type Booking } from "@/lib/play";
 import { toast } from "@/components/ui/Toast";
+import { ShareButtons } from "@/components/ui/Share";
 import { Icon, WhatsAppIcon } from "@/components/ui/Icon";
 import { EmptyState, ErrorState, PageHeader, Segmented } from "@/components/ui/Primitives";
 
@@ -71,7 +72,7 @@ function HostForm({ b, onDone }: { b: Booking; onDone: () => void }) {
         setBusy(true);
         try {
           await api("/api/play/games", { body: { bookingId: b._id, spots, pricePerHead: price, skill, note: note || undefined } });
-          toast.success("Open game posted", { emoji: "🙋", description: `Looking for ${spots} player${spots > 1 ? "s" : ""}. We'll notify you as they join.` });
+          toast.success("Open game posted", { emoji: "🙋", description: `Looking for ${spots} player${spots > 1 ? "s" : ""}. Share it below so people can join.` });
           onDone();
         } catch (x) {
           setErr((x as ApiError).message);
@@ -229,7 +230,18 @@ function BookingCard({ b, reload }: { b: Booking; reload: () => void }) {
               </span>
               {b.game.status === "full" && <span className="badge-success ml-auto">Full</span>}
             </p>
-          ) : (
+          ) : null}
+          {b.game && b.game.status === "open" && live && (
+            <div>
+              <p className="mb-2 text-sm text-ink-2">Share it in your WhatsApp groups so players can join.</p>
+              <ShareButtons
+                what="game"
+                path={`/play#game-${b.game._id}`}
+                text={`Need ${Math.max(1, b.game.spots - b.game.players.length)} more for ${SPORT_META[b.court.sport].label.toLowerCase()} at ${b.business.name}, ${label}. ${b.game.pricePerHead ? `${rupees(b.game.pricePerHead)}/head.` : "Free."} Join on Nukkad:`}
+              />
+            </div>
+          )}
+          {b.game && b.game.status !== "cancelled" ? null : (
             live && <HostForm b={b} onDone={reload} />
           )}
           {live && (

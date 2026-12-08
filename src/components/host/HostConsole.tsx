@@ -7,6 +7,8 @@ import { whenIST } from "@/lib/format";
 import { roundName, SPORTS, sportEmoji, statusLabel, type Match, type Tournament, type TournamentDetail, type TournamentStatus } from "@/lib/host";
 import { useAuth } from "../Auth";
 import { toast } from "@/components/ui/Toast";
+import { ShareButtons } from "@/components/ui/Share";
+import { rupees } from "@/lib/pay";
 import { Icon } from "@/components/ui/Icon";
 import { BizAvatar, EmptyState, ErrorState, PageHeader } from "@/components/ui/Primitives";
 import { StatusBadge } from "./TournamentView";
@@ -340,6 +342,7 @@ export default function HostConsole() {
   const [shuffle, setShuffle] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const [justCreated, setJustCreated] = useState<string | null>(null);
   const allowed = user?.role === "organizer" || user?.role === "merchant" || user?.role === "admin";
   // event stall layouts are set up by Nukkad admins (events have no owner account yet)
   const canStalls = user?.role === "admin";
@@ -540,9 +543,21 @@ export default function HostConsole() {
               Create a tournament
             </h2>
             <p className="section-desc mb-5">Registrations open as soon as it&apos;s created.</p>
+            {t && justCreated === t.slug && (
+              <div role="status" className="mb-6 rounded-lg border border-success/25 bg-success-soft px-4 py-4">
+                <p className="font-semibold text-ink">{t.title}: registrations are open</p>
+                <p className="mb-3 mt-0.5 text-sm text-ink-2">Share it with team captains and your WhatsApp groups.</p>
+                <ShareButtons
+                  what="tournament"
+                  path={`/tournaments/${t.slug}`}
+                  text={`${t.title}: team registration is open on Nukkad. ${t.entryFee ? `Entry ${rupees(t.entryFee)}` : "Free entry"}, starts ${whenIST(t.startsAt)}.`}
+                />
+              </div>
+            )}
             <CreateTournament
               onCreated={(slug) => {
                 setSel(slug);
+                setJustCreated(slug);
                 reload();
               }}
             />
