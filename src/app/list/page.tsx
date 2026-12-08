@@ -87,7 +87,7 @@ export default function ListBusiness() {
     if (soon && !get("opensOn")) e.opensOn = "Pick the day you open.";
     else if (soon && get("opensOn") < tomorrowIST()) e.opensOn = "The opening day has to be tomorrow or later.";
     if (needsPin) {
-      if (!/^\d{4,6}$/.test(get("pin"))) e.pin = "Use 4 to 6 digits.";
+      if (!/^\d{6}$/.test(get("pin"))) e.pin = "Use 6 digits.";
       else if (get("pin") !== get("pin2")) e.pin2 = "The two PINs don't match";
     }
     return e;
@@ -285,16 +285,16 @@ export default function ListBusiness() {
               <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label htmlFor="f-pin" className="label">PIN</label>
-                  <input id="f-pin" name="pin" type="password" inputMode="numeric" autoComplete="new-password" required pattern="\d{4,6}" minLength={4} maxLength={6} placeholder="4–6 digits" aria-label="PIN" className="input tracking-widest" {...errProps("pin")} />
+                  <input id="f-pin" name="pin" type="password" inputMode="numeric" autoComplete="new-password" required pattern="\d{6}" minLength={6} maxLength={6} placeholder="6 digits" aria-label="PIN" className="input tracking-widest" {...errProps("pin")} />
                   {errLine("pin")}
                 </div>
                 <div>
                   <label htmlFor="f-pin2" className="label">Repeat PIN</label>
-                  <input id="f-pin2" name="pin2" type="password" inputMode="numeric" autoComplete="new-password" required pattern="\d{4,6}" minLength={4} maxLength={6} placeholder="Repeat PIN" aria-label="Repeat PIN" className="input tracking-widest" {...errProps("pin2")} />
+                  <input id="f-pin2" name="pin2" type="password" inputMode="numeric" autoComplete="new-password" required pattern="\d{6}" minLength={6} maxLength={6} placeholder="Repeat PIN" aria-label="Repeat PIN" className="input tracking-widest" {...errProps("pin2")} />
                   {errLine("pin2")}
                 </div>
               </div>
-              <p className="hint -mt-2">Avoid easy ones like 1234 or 0000.</p>
+              <p className="hint -mt-2">Avoid easy ones like 123456 or 000000.</p>
             </Group>
           )}
 

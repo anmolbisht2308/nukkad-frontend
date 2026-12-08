@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { apiCall, freshPhone, login, statePath, tokenOf } from "./env";
+import { apiCall, freshPhone, login, PAYMENTS_LIVE, statePath, tokenOf } from "./env";
 
 /** Each browser project books at its own venue so parallel runs never fight over the same slot. */
 const venueFor = (info: TestInfo) => (info.project.name === "phone" ? "kickoff-arena" : "box-cricket-hub");
@@ -23,7 +23,7 @@ test.describe("logging in", () => {
     await page.getByPlaceholder("Your name (optional)").fill("Riya");
     await page.getByRole("button", { name: "Send code" }).click();
     // dev mode shows the code; tapping it fills the field
-    await page.getByText(/Dev mode: no SMS is sent/).getByRole("button").click();
+    await page.getByText(/Your code is/).getByRole("button").click();
     await page.getByRole("button", { name: "Verify & continue" }).click();
     await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
   });
@@ -91,7 +91,7 @@ test.describe("as a signed-in player", () => {
   test("books a slot to pay at the venue, sees it in My bookings, then cancels", async ({ page }, info) => {
     await page.goto(`/play/${venueFor(info)}`);
     await pickFreeSlot(page, 2);
-    await page.getByRole("button", { name: /Pay at venue/ }).click();
+    if (PAYMENTS_LIVE) await page.getByRole("button", { name: /Pay at venue/ }).click(); // otherwise it's the only way to pay
     await page.getByRole("button", { name: "Reserve slot" }).click();
     await expect(page.getByText("You're booked!")).toBeVisible();
     await page.getByRole("link", { name: "View my bookings" }).click();
@@ -105,7 +105,7 @@ test.describe("as a signed-in player", () => {
     test.skip(info.project.name !== "phone", "phone layout only");
     await page.goto(`/play/${venueFor(info)}`);
     await pickFreeSlot(page, 6);
-    const pay = page.getByRole("button", { name: /^Pay ₹/ });
+    const pay = page.getByRole("button", { name: /^(Pay ₹|Reserve slot)/ });
     await expect(pay).toBeVisible();
     await page.waitForTimeout(700); // sheet slides up
     const onTop = await pay.evaluate((el) => {
@@ -117,6 +117,7 @@ test.describe("as a signed-in player", () => {
   });
 
   test("pays online for a slot with a friend splitting the cost", async ({ page }, info) => {
+    test.skip(!PAYMENTS_LIVE, "online payment is off unless NEXT_PUBLIC_PAYMENTS_LIVE=true");
     await page.goto(`/play/${venueFor(info)}`);
     await pickFreeSlot(page, 3);
     await page.getByRole("button", { name: "Add friend" }).click();
@@ -140,13 +141,13 @@ test.describe("as a signed-in player", () => {
     await expect(free.first()).toBeVisible();
     await page.waitForTimeout(500); // slot grid animates in
     await free.first().click();
-    await expect(page.getByRole("button", { name: /Pay at venue/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(Pay ₹|Reserve slot)/ })).toBeVisible();
     const r = await apiCall("/api/play/bookings", {
       token: tokenOf("friend"),
       body: { courtId: court._id, date: a.date, startHour: hour, hours: 1, payMode: "venue" },
     });
     expect(r.status).toBe(201);
-    await page.getByRole("button", { name: /Pay at venue/ }).click();
+    if (PAYMENTS_LIVE) await page.getByRole("button", { name: /Pay at venue/ }).click();
     await page.getByRole("button", { name: "Reserve slot" }).click();
     await expect(page.getByText(/Someone just booked one of these slots/)).toBeVisible();
     await expect(page.getByText("You're booked!")).toHaveCount(0);

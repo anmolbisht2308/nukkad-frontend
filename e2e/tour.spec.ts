@@ -55,15 +55,19 @@ test("player", async ({ browser }, info) => {
   await free.nth(2).click();
   await page.getByRole("button", { name: "Add friend" }).click();
   await snap(page, info, "13-booking-sheet");
-  await page.getByRole("button", { name: /^Pay ₹/ }).click();
+  await page.getByRole("button", { name: /^(Pay ₹|Reserve slot)/ }).click();
   await expect(page.getByText("You're booked!")).toBeVisible({ timeout: 15_000 });
   await snap(page, info, "14-booked");
   await page.goto("/bookings");
   await snap(page, info, "15-bookings");
   await page.goto("/tournaments/sunday-football-7s");
-  await page.getByRole("button", { name: "Register your team" }).click();
-  await snap(page, info, "16-register-sheet");
-  await page.keyboard.press("Escape");
+  // a paid tournament has no register button unless online payment is on
+  const register = page.getByRole("button", { name: "Register your team" });
+  if (await register.count()) {
+    await register.first().click();
+    await snap(page, info, "16-register-sheet");
+    await page.keyboard.press("Escape");
+  } else await snap(page, info, "16-tournament");
   await page.goto("/events/food-truck-friday");
   await snap(page, info, "17-event");
   await page.goto("/me");

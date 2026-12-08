@@ -5,7 +5,7 @@ import { API, apiCall, freshPhone, login, statePath, tokenOf } from "./env";
    verified-visit reviews, and the SEO / sharing surface. */
 
 /** A fresh account with a PIN (each test gets its own phone: login codes are limited to one a minute per number). */
-async function accountWithPin(pin = "4826") {
+async function accountWithPin(pin = "482613") {
   const phone = freshPhone();
   const token = await login(phone, "Pin Owner");
   expect((await apiCall("/api/auth/pin", { token, body: { pin } })).status).toBe(200);
@@ -19,14 +19,16 @@ test.describe("business account PIN", () => {
     const noPin = await apiCall<{ code?: string }>("/api/auth/verify", { body: { phone, code: otp.data.devCode } });
     expect(noPin.status).toBe(401);
     expect(noPin.data.code).toBe("pin_required");
-    const wrong = await apiCall("/api/auth/verify", { body: { phone, code: otp.data.devCode, pin: "0007" } });
+    const wrong = await apiCall("/api/auth/verify", { body: { phone, code: otp.data.devCode, pin: "730418" } });
     expect(wrong.status).toBe(401);
-    expect((await apiCall("/api/auth/verify", { body: { phone, code: otp.data.devCode, pin: "4826" } })).status).toBe(200);
+    expect((await apiCall("/api/auth/verify", { body: { phone, code: otp.data.devCode, pin: "482613" } })).status).toBe(200);
   });
 
   test("weak PINs are refused", async () => {
     const token = await login(freshPhone());
-    expect((await apiCall("/api/auth/pin", { token, body: { pin: "1234" } })).status).toBe(400);
+    expect((await apiCall("/api/auth/pin", { token, body: { pin: "123456" } })).status).toBe(400);
+    // new PINs are 6 digits
+    expect((await apiCall("/api/auth/pin", { token, body: { pin: "4826" } })).status).toBe(400);
   });
 
   test("the login sheet asks for the PIN after the code", async ({ page }) => {
@@ -39,7 +41,7 @@ test.describe("business account PIN", () => {
     await dev.click();
     await page.getByRole("button", { name: "Verify & continue" }).click();
     await expect(page.getByRole("heading", { name: "Enter your PIN" })).toBeVisible();
-    await page.getByLabel("PIN").fill("4826");
+    await page.getByLabel("PIN").fill("482613");
     await page.getByRole("button", { name: "Log in" }).last().click();
     await expect(page.getByRole("heading", { name: "Enter your PIN" })).toBeHidden();
   });
@@ -57,8 +59,8 @@ test.describe("list your business", () => {
     await page.getByPlaceholder("e.g. Sharma Ji Momos").fill(name);
     await page.getByPlaceholder("e.g. Civil Lines").fill("Model Town");
     await page.getByPlaceholder("e.g. 5 PM – 11 PM").fill("4 PM – 10 PM");
-    await page.getByLabel("PIN", { exact: true }).fill("4826");
-    await page.getByLabel("Repeat PIN").fill("4826");
+    await page.getByLabel("PIN", { exact: true }).fill("482613");
+    await page.getByLabel("Repeat PIN").fill("482613");
     await page.getByRole("button", { name: "Send for approval" }).click();
     await expect(page).toHaveURL(/\/merchant/);
     await expect(page.getByText("Waiting for approval")).toBeVisible();
@@ -79,7 +81,7 @@ test.describe("list your business", () => {
     // next login needs the PIN they set
     const otp = await apiCall<{ devCode: string }>("/api/auth/otp", { body: { phone } });
     expect((await apiCall<{ code?: string }>("/api/auth/verify", { body: { phone, code: otp.data.devCode } })).data.code).toBe("pin_required");
-    expect((await apiCall("/api/auth/verify", { body: { phone, code: otp.data.devCode, pin: "4826" } })).status).toBe(200);
+    expect((await apiCall("/api/auth/verify", { body: { phone, code: otp.data.devCode, pin: "482613" } })).status).toBe(200);
   });
 
   test("non-admins can't approve listings", async () => {

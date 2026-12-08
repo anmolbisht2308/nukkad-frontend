@@ -12,7 +12,10 @@ export const ACCOUNTS = {
   admin: "9000000001",
 } as const;
 export type Role = keyof typeof ACCOUNTS | "player" | "friend";
-/** PIN the seed gives the business and staff accounts above (api/src/seed.ts). */
+/** Mirrors the web build flag: without it, the app offers only pay at venue (no Pay now, no paid entries). */
+export const PAYMENTS_LIVE = process.env.NEXT_PUBLIC_PAYMENTS_LIVE === "true";
+
+/** PIN the seed gives the business and staff accounts above (api/src/seed.ts). New PINs must be 6 digits; this existing 4-digit one still logs in. */
 export const DEMO_PIN = "2580";
 
 export const statePath = (role: Role) => path.join(AUTH_DIR, `${role}.json`);

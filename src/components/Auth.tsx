@@ -435,7 +435,7 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
                     inputMode="numeric"
                     autoComplete="current-password"
                     maxLength={6}
-                    placeholder="••••"
+                    placeholder="••••••"
                     value={pin}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
                     className={`input min-h-14 text-center font-mono text-2xl tracking-[0.5em] indent-[0.5em] ${err ? "border-danger" : ""}`}
@@ -444,7 +444,7 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
                   {error}
                   {!err && (
                     <p className="hint">
-                      4 to 6 digits. Forgot your PIN?{" "}
+                      Your 6-digit PIN (older 4-digit PINs still work). Forgot it?{" "}
                       <Link href="/contact" onClick={onClose} className="underline underline-offset-2">
                         Contact Nukkad
                       </Link>{" "}
