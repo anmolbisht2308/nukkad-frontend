@@ -207,26 +207,26 @@ summary {
   }
 
   .btn {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45;
   }
   .badge {
     @apply inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs font-medium bg-subtle text-ink-2;
   }
   /* ── Buttons ──  primary (ink) · secondary (outlined) · ghost · accent (brand, use once per screen) · danger */
   .btn-primary {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 bg-ink text-white hover:bg-[#2c2820] active:bg-black;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 bg-ink text-white hover:bg-[#2c2820] active:bg-black;
   }
   .btn-secondary {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 border border-line-strong bg-surface text-ink hover:bg-subtle;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 border border-line-strong bg-surface text-ink hover:bg-subtle;
   }
   .btn-ghost {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 text-ink hover:bg-subtle;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 text-ink hover:bg-subtle;
   }
   .btn-accent {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 bg-accent text-ink hover:bg-[#f26d0d];
+    @apply inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 bg-accent text-ink hover:bg-[#f26d0d];
   }
   .btn-danger {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 border border-line-strong bg-surface text-danger hover:bg-danger-soft;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 border border-line-strong bg-surface text-danger hover:bg-danger-soft;
   }
   .btn-sm {
     @apply min-h-8 rounded-md px-3 text-[13px];
@@ -454,5 +454,18 @@ summary {
   .deal-line:has(:focus-visible) > li:not(:has(:focus-visible)) {
     filter: blur(2px) saturate(0.7);
     opacity: 0.55;
+  }
+}
+
+/* Touch screens: every button, chip, tab and icon button is at least 44px (Apple HIG / WCAG 2.5.5).
+   Desktop keeps the denser small sizes. Unlayered on purpose, so it also beats one-off utilities
+   such as min-h-8 or size-9 on individual controls. */
+@media (pointer: coarse) {
+  :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-accent, .btn-danger, .btn-sm, .chip, .segmented > *) {
+    min-height: 2.75rem;
+  }
+  .btn-icon {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
   }
 }

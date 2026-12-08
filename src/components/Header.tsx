@@ -47,7 +47,7 @@ function CityPicker({ dark }: { dark: boolean }) {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`City: ${city.name}`}
-        className={`flex h-8 max-w-[9rem] items-center gap-1 rounded-md px-2 text-sm font-medium transition-colors ${dark ? "text-white/85 hover:bg-white/10" : "text-ink-2 hover:bg-subtle hover:text-ink"}`}
+        className={`flex h-11 max-w-[9rem] items-center gap-1 rounded-md px-2 text-sm font-medium md:h-9 transition-colors ${dark ? "text-white/85 hover:bg-white/10" : "text-ink-2 hover:bg-subtle hover:text-ink"}`}
       >
         <Icon name="pin" size={15} />
         <span className="truncate">{city.name}</span>
@@ -55,7 +55,7 @@ function CityPicker({ dark }: { dark: boolean }) {
       </button>
       <AnimatePresence>
         {open && (
-          <motion.div {...menuMotion} role="menu" className="absolute left-0 top-10 z-50 w-60 rounded-lg border border-line bg-surface p-1 text-ink shadow-pop">
+          <motion.div {...menuMotion} role="menu" className="absolute left-0 top-12 z-50 w-60 md:top-10 rounded-lg border border-line bg-surface p-1 text-ink shadow-pop">
             <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-ink-3">Choose your city</p>
             {cities.map((c) => (
               <button
@@ -120,13 +120,13 @@ function AccountMenu({ dark }: { dark: boolean }) {
         onClick={() => setOpen(!open)}
         aria-label="Account"
         aria-expanded={open}
-        className={`grid size-8 place-items-center rounded-full text-[13px] font-semibold transition ${dark ? "bg-white/15 text-white hover:bg-white/25" : "bg-ink text-white hover:bg-ink-2"}`}
+        className="group grid size-11 place-items-center rounded-full md:size-9"
       >
-        {initial}
+        <span className={`grid size-8 place-items-center rounded-full text-[13px] font-semibold transition ${dark ? "bg-white/15 text-white group-hover:bg-white/25" : "bg-ink text-white group-hover:bg-ink-2"}`}>{initial}</span>
       </button>
       <AnimatePresence>
         {open && (
-          <motion.div {...menuMotion} className="absolute right-0 top-10 z-50 w-64 rounded-lg border border-line bg-surface p-1 text-ink shadow-pop">
+          <motion.div {...menuMotion} className="absolute right-0 top-12 z-50 w-64 md:top-10 rounded-lg border border-line bg-surface p-1 text-ink shadow-pop">
             <div className="px-2.5 py-2">
               <p className="truncate text-sm font-semibold">{user.name ?? "Your account"}</p>
               <p className="text-xs text-ink-3">+91 {user.phone}</p>
@@ -177,7 +177,7 @@ export function Header() {
       >
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-1 sm:gap-3">
-            <Link href="/" aria-label={`${BRAND.name} home`} className="flex shrink-0 items-center gap-2 rounded-md pr-1 font-display text-xl tracking-normal">
+            <Link href="/" aria-label={`${BRAND.name} home`} className="flex min-h-11 shrink-0 items-center gap-2 rounded-md pr-1 font-display text-xl tracking-normal">
               <span className="grid size-8 place-items-center rounded-md bg-accent pb-0.5 font-display text-[20px] leading-none text-ink">न</span>
               <span className="hidden sm:inline">{BRAND.name}</span>
             </Link>
@@ -202,14 +202,14 @@ export function Header() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-1">
-            <button onClick={() => setLang(lang === "en" ? "hi" : "en")} aria-label="Switch language" title={lang === "en" ? "हिंदी में देखें" : "View in English"} className={`grid h-8 min-w-8 place-items-center rounded-md px-1.5 text-[13px] font-semibold transition-colors ${iconBtn}`}>
+            <button onClick={() => setLang(lang === "en" ? "hi" : "en")} aria-label="Switch language" title={lang === "en" ? "हिंदी में देखें" : "View in English"} className={`grid h-11 min-w-11 place-items-center rounded-md px-1.5 text-[13px] font-semibold transition-colors md:h-9 md:min-w-9 ${iconBtn}`}>
               {lang === "en" ? "हिं" : "EN"}
             </button>
             {user && (
-              <Link href="/inbox" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className={`relative grid size-8 place-items-center rounded-md transition-colors ${iconBtn}`}>
+              <Link href="/inbox" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className={`relative grid size-11 place-items-center rounded-md transition-colors md:size-9 ${iconBtn}`}>
                 <Icon name="bell" size={18} />
                 {unread > 0 && (
-                  <span className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-white ring-2 ring-cream">
+                  <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-white ring-2 ring-cream">
                     {unread > 9 ? "9+" : unread}
                   </span>
                 )}
@@ -232,7 +232,7 @@ export function Header() {
           {[{ href: "/", label: "home" as Key, icon: "home" as IconName }, ...links.slice(0, 3), { href: "/me", label: "me" as Key, icon: "user" as IconName }].map((l) => {
             const active = isActive(path, l.href);
             return (
-              <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined} className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${active ? "text-ink" : "text-ink-3"}`}>
+              <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined} className={`relative flex flex-col items-center justify-center gap-1 font-medium transition-colors ${lang === "hi" ? "text-[13px]" : "text-xs"} ${active ? "text-ink" : "text-ink-3"}`}>
                 {active && <span className="absolute inset-x-6 top-0 h-0.5 rounded-b-full bg-accent" />}
                 <Icon name={l.icon} size={22} strokeWidth={active ? 2 : 1.75} />
                 <span>{t(l.label)}</span>
