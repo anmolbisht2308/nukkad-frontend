@@ -10,9 +10,15 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(), usb=()" },
 ];
 
+/* Cloudflare Workers build only (npm run cf:build sets NUKKAD_CF=1). OpenNext can't yet resume Cache Components'
+   partial prerenders (React tree mismatch, opennextjs-cloudflare#1318), so visitors would get a client-rendered page.
+   Treating every user agent like a share bot makes Next render the whole page on the server instead. Remove once
+   OpenNext supports Cache Components. */
+const cloudflare = process.env.NUKKAD_CF === "1";
+
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
+  ...(cloudflare ? { htmlLimitedBots: /./ } : {}),
   partialPrefetching: true,
   turbopack: {
     rules: {

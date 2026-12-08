@@ -1,0 +1,22 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Free-plan Cloudflare Worker for nukkad.anmolbisht.com (built with @opennextjs/cloudflare).
+	// No R2, KV or Images bindings, so nothing here needs a card on the account.
+	"name": "nukkad-web",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		// Self-reference used by OpenNext for caching; must match "name".
+		{ "binding": "WORKER_SELF_REFERENCE", "service": "nukkad-web" }
+	],
+	"observability": { "enabled": true },
+	"vars": {
+		"NEXT_PUBLIC_API_URL": "https://nukkad-api-1059653242950.asia-south1.run.app",
+		"NEXT_PUBLIC_SITE_URL": "https://nukkad.anmolbisht.com"
+	}
+}

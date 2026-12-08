@@ -50,3 +50,8 @@ next-env.d.ts
 /e2e/.auth/
 /playwright/.cache/
 .design-shots.mjs
+
+# cloudflare (opennext)
+.open-next
+.wrangler
+.dev.vars*
