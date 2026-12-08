@@ -3,6 +3,10 @@
    or simulates a quick success for mock orders (dev, no keys configured).
    Pass the returned proof back to the API's confirm endpoint. */
 
+/** Online payment (Razorpay) is switched on only when the owner sets NEXT_PUBLIC_PAYMENTS_LIVE=true at build time.
+    Until then the app offers pay at venue / pay the organiser, and never opens a checkout. */
+export const PAYMENTS_LIVE = process.env.NEXT_PUBLIC_PAYMENTS_LIVE === "true";
+
 export type PaymentOrder = { provider: "mock" | "razorpay"; orderId: string; amount: number; currency: "INR"; keyId?: string };
 export type PaymentProof = { provider: "mock" | "razorpay"; orderId: string; paymentId?: string; signature?: string };
 

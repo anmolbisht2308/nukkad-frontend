@@ -384,6 +384,11 @@ function Waitlist() {
             <button disabled={busy} className="btn-primary btn-lg w-full">
               {busy ? "Joining…" : "Join the list"}
             </button>
+            <p className="text-center text-xs text-ink-3">
+              We&apos;ll only use your number to message you about {BRAND.name}. By joining you agree to the{" "}
+              <Link href="/terms" className="underline underline-offset-2 hover:text-ink">Terms</Link> and{" "}
+              <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">Privacy Policy</Link>.
+            </p>
           </form>
         )}
       </div>
@@ -413,18 +418,6 @@ export default function Landing() {
       <Chapters stats={stats} />
       <ForShops />
       <Waitlist />
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 text-sm text-ink-3 sm:flex-row sm:justify-between sm:px-6 md:pb-8 lg:px-8">
-          <p>
-            <span className="font-display text-base text-ink">{BRAND.name}</span> · Made in {BRAND.city}, for the cities like it
-          </p>
-          <p className="flex gap-4">
-            <Link href="/pulse" className="link">What&apos;s on</Link>
-            <Link href="/play" className="link">Book a turf</Link>
-            <Link href="/list" className="link">List your business</Link>
-          </p>
-        </div>
-      </footer>
     </main>
   );
 }

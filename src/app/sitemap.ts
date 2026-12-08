@@ -22,6 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: u("/tournaments"), changeFrequency: "daily", priority: 0.7 },
     { url: u("/creators"), changeFrequency: "weekly", priority: 0.4 },
     { url: u("/list"), changeFrequency: "monthly", priority: 0.6 },
+    ...["/contact", "/privacy", "/terms", "/refund"].map((p) => ({ url: u(p), changeFrequency: "yearly" as const, priority: 0.2 })),
     ...d.cities.flatMap((c) => [
       { url: u(`/${c}/events`), changeFrequency: "daily" as const, priority: 0.7 },
       ...Object.keys(CATEGORIES).map((cat) => ({ url: u(`/${c}/${cat}`), changeFrequency: "daily" as const, priority: 0.8 })),

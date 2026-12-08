@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Mukta, Plus_Jakarta_Sans, Rozha_One } from "next/font/google";
 import { AuthProvider } from "@/components/Auth";
 import { Header } from "@/components/Header";
+import { SiteFooter } from "@/components/SiteFooter";
 import { CouponProvider } from "@/components/ui/Coupon";
 import { Toaster } from "@/components/ui/Toast";
 import { CityProvider } from "@/components/City";
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Header />
             </Suspense>
             {children}
+            <SiteFooter />
             <Toaster />
           </CouponProvider>
           </CityProvider>

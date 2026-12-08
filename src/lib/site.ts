@@ -59,3 +59,24 @@ export function pageMeta({
     twitter: { card: "summary_large_image", title: share, description: desc },
   };
 }
+
+/**
+ * Who people can reach, in ONE place. Fill these in before launch; every legal page, the footer and the
+ * login sheet read from here. Left empty, the pages show a neutral line instead of a made-up address.
+ * - supportEmail: e.g. "help@yourdomain.in"
+ * - supportWhatsApp: 10-digit Indian mobile number, digits only, e.g. "98xxxxxxxx"
+ * - grievanceOfficer: the person named under the DPDP Act 2023 for complaints (name, optionally role)
+ * - operator: the person or business that runs Nukkad, as it should appear in the Terms
+ */
+export const CONTACT = {
+  supportEmail: "",
+  supportWhatsApp: "",
+  grievanceOfficer: "",
+  operator: "",
+};
+
+/** The site's own address without the scheme, used when no contact details are set yet. */
+export const SITE_HOST = SITE_URL.replace(/^https?:\/\//, "");
+
+/** Date the policy pages were last changed. Update it whenever their text changes. */
+export const POLICY_UPDATED = "8 December 2026";

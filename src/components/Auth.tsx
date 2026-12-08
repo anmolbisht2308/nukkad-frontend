@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, getToken, setToken, type User } from "@/lib/api";
@@ -80,6 +81,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 function LoginSheet({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (u: User) => void }) {
   return <AnimatePresence>{open && <LoginForm onClose={onClose} onDone={onDone} />}</AnimatePresence>;
+}
+
+/** DPDP notice: shown under every way to log in. */
+function Consent({ onNavigate }: { onNavigate: () => void }) {
+  return (
+    <p className="text-center text-xs text-ink-3">
+      By continuing you agree to the{" "}
+      <Link href="/terms" onClick={onNavigate} className="underline underline-offset-2 hover:text-ink">
+        Terms
+      </Link>{" "}
+      and{" "}
+      <Link href="/privacy" onClick={onNavigate} className="underline underline-offset-2 hover:text-ink">
+        Privacy Policy
+      </Link>
+      .
+    </p>
+  );
 }
 
 const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 639.98px)").matches;
@@ -231,6 +249,7 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
                 <button disabled={busy} className="btn-primary btn-lg w-full">
                   {busy ? "Sending…" : "Send code"}
                 </button>
+                <Consent onNavigate={onClose} />
               </motion.form>
             ) : step === "pin" ? (
               <motion.form
@@ -263,7 +282,15 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
                     {...invalid(true)}
                   />
                   {error}
-                  {!err && <p className="hint">4 to 6 digits. Forgot your PIN? Message Nukkad support from your business number.</p>}
+                  {!err && (
+                    <p className="hint">
+                      4 to 6 digits. Forgot your PIN?{" "}
+                      <Link href="/contact" onClick={onClose} className="underline underline-offset-2">
+                        Contact Nukkad
+                      </Link>{" "}
+                      from your business number.
+                    </p>
+                  )}
                 </div>
                 <button disabled={busy || pin.length < 4} className="btn-primary btn-lg w-full">
                   {busy ? "Checking…" : "Log in"}
