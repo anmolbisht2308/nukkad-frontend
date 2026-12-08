@@ -7,6 +7,7 @@ import { compact, kindLabel, mapsLink, untilIST, whenIST } from "@/lib/format";
 import { CATEGORIES } from "@/lib/site";
 import { useAuth } from "../Auth";
 import { useCoupon } from "../ui/Coupon";
+import { shareNative, shareWhatsApp, WhatsAppShare } from "../ui/Share";
 import { Countdown } from "../ui/Countdown";
 import { Icon, WhatsAppIcon } from "../ui/Icon";
 import { BizAvatar, SectionHeader } from "../ui/Primitives";
@@ -69,19 +70,8 @@ export default function BusinessView({ business: b, deals }: { business: Busines
     });
 
   const shareText = soon ? `${b.name} opens soon in ${b.area}! Tap "Notify me" on Nukkad:` : deals[0] ? `${b.name} (${b.area}) has a deal on Nukkad: ${deals[0].title}.` : `Check out ${b.name} in ${b.area} on Nukkad:`;
-  const shareUrl = () => `${window.location.origin}/b/${b.slug}`;
-  const whatsapp = () => window.open(`https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl()}`)}`, "_blank", "noopener");
-  const nativeShare = async () => {
-    try {
-      if (navigator.share) await navigator.share({ text: shareText, url: shareUrl() });
-      else {
-        await navigator.clipboard.writeText(`${shareText} ${shareUrl()}`);
-        toast.success("Link copied", { emoji: "🔗" });
-      }
-    } catch {
-      /* closed the share sheet */
-    }
-  };
+  const whatsapp = () => shareWhatsApp(shareText, `/b/${b.slug}`, "biz");
+  const nativeShare = () => shareNative(shareText, `/b/${b.slug}`, "biz");
 
   return (
     <main className="page">
@@ -259,6 +249,7 @@ export default function BusinessView({ business: b, deals }: { business: Busines
                           {Math.max(0, d.limit - d.claimedCount)} left · {endsLabel(d.endsAt)}
                         </p>
                       </div>
+                      {!hidden && <WhatsAppShare what="deal" path={`/b/${b.slug}`} label={`Share ${d.title} on WhatsApp`} text={`${d.title} at ${b.name}, ${b.area}. Claim it free on Nukkad:`} />}
                       {code ? (
                         <button type="button" onClick={() => show({ code, title: d.title, business: b, endsAt: d.endsAt })} className="btn-secondary shrink-0 px-3">
                           <Icon name="qr" size={16} /> View code

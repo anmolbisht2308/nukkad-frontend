@@ -6,6 +6,7 @@ import { api, type Business, type Deal, type Event } from "@/lib/api";
 import { compact, dayIST, kindLabel, timeIST, untilIST } from "@/lib/format";
 import { useAuth } from "../Auth";
 import { useCoupon } from "../ui/Coupon";
+import { WhatsAppShare } from "../ui/Share";
 import { Countdown } from "../ui/Countdown";
 import { Icon } from "../ui/Icon";
 import { BizAvatar } from "../ui/Primitives";
@@ -136,6 +137,7 @@ export function DealCard({ d }: { d: Deal; i?: number }) {
           {left} left · {endsLabel(d.endsAt)}
         </p>
       </div>
+      <WhatsAppShare what="deal" path={`/b/${b.slug}`} label={`Share ${d.title} on WhatsApp`} text={`${d.title} at ${b.name}, ${b.area}. Claim it free on Nukkad:`} />
       <button type="button" onClick={() => claim(d._id, d.title, b, d.endsAt)} className="btn-primary shrink-0 px-4">
         Claim
       </button>

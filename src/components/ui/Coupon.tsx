@@ -8,10 +8,11 @@ import { useAuth } from "../Auth";
 import { toast } from "@/components/ui/Toast";
 import { ModalEffects, useFocusTrap } from "@/components/ui/overlay";
 import { BizAvatar } from "@/components/ui/Primitives";
-import { Icon } from "@/components/ui/Icon";
+import { Icon, WhatsAppIcon } from "@/components/ui/Icon";
+import { shareWhatsApp } from "@/components/ui/Share";
 
 /** `endsAt` is optional: pass the deal's end time and the coupon shows how long it's valid. */
-type Shown = { code: string; title: string; business: Pick<Business, "name" | "emoji" | "theme">; endsAt?: string };
+type Shown = { code: string; title: string; business: Pick<Business, "name" | "emoji" | "theme"> & { slug?: string }; endsAt?: string };
 type Ctx = { claim: (dealId: string, title: string, business: Shown["business"], endsAt?: string) => void; show: (s: Shown) => void };
 
 const CouponCtx = createContext<Ctx | null>(null);
@@ -109,6 +110,15 @@ function CouponDialog({ c, onClose }: { c: Shown; onClose: () => void }) {
 
           <button onClick={onClose} className="btn-primary btn-lg mt-5 w-full">
             Done
+          </button>
+          {/* the code itself is never shared: friends get the business page and claim their own */}
+          <button
+            type="button"
+            onClick={() => shareWhatsApp(`${c.title} at ${c.business.name} on Nukkad. Get your own coupon free:`, c.business.slug ? `/b/${c.business.slug}` : "/pulse", "deal")}
+            className="btn-ghost mt-2 w-full"
+          >
+            <WhatsAppIcon size={18} className="text-[#128C7E]" />
+            Tell a friend
           </button>
         </motion.div>
       </div>

@@ -9,6 +9,7 @@ import { SPORT_META, type Game, type Sport, type VenueCard } from "@/lib/play";
 import { rupees } from "@/lib/pay";
 import { useAuth } from "../Auth";
 import { toast } from "@/components/ui/Toast";
+import { WhatsAppShare } from "@/components/ui/Share";
 import { Icon } from "@/components/ui/Icon";
 import { BizAvatar, EmptyState, ErrorState, Meta, PageHeader, SectionHeader } from "@/components/ui/Primitives";
 
@@ -72,7 +73,7 @@ function GameRow({ g, onChange }: { g: Game; onChange: () => void }) {
   const full = g.spotsLeft === 0;
 
   return (
-    <li className="flex flex-col gap-3 border-b border-line py-4 last:border-b-0 sm:flex-row sm:items-center sm:gap-4">
+    <li id={`game-${g._id}`} className="flex scroll-mt-24 flex-col gap-3 border-b border-line py-4 last:border-b-0 target:bg-accent-soft sm:flex-row sm:items-center sm:gap-4">
       <div className="flex min-w-0 flex-1 gap-3">
         <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-md bg-subtle text-xl">
           {SPORT_META[g.sport].emoji}
@@ -99,6 +100,14 @@ function GameRow({ g, onChange }: { g: Game; onChange: () => void }) {
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2 pl-14 sm:pl-0">
+        {!full && (
+          <WhatsAppShare
+            what="game"
+            path={`/play#game-${g._id}`}
+            label="Share this game on WhatsApp"
+            text={`Need ${g.spotsLeft} more for ${SPORT_META[g.sport].label.toLowerCase()} at ${g.business.name}, ${whenIST(g.startsAt)}. ${g.pricePerHead ? `${rupees(g.pricePerHead)}/head.` : "Free."} Join on Nukkad:`}
+          />
+        )}
         {g.isHost ? (
           <span className="badge">Your game</span>
         ) : g.joined ? (
@@ -144,6 +153,13 @@ export default function PlayHome() {
       .then((r) => setGames(r.items))
       .catch(() => setGames([]));
   }, [sport, tick, user]);
+
+  // a shared game link (/play#game-<id>) scrolls to that game once the list has loaded
+  const gameCount = games?.length ?? 0;
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (gameCount && id.startsWith("game-")) document.getElementById(id)?.scrollIntoView({ block: "center" });
+  }, [gameCount]);
 
   const current = venues?.key === `${sport}:${retry}` ? venues : null;
   const list = current?.items ?? null;

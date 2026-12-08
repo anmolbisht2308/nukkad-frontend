@@ -406,6 +406,7 @@ export default function TournamentView({ initial }: { initial: TournamentDetail 
               Share
             </h2>
             <ShareButtons
+              what="tournament"
               path={`/tournaments/${t.slug}`}
               text={t.status === "registration" ? `${t.title}: team registration is open on Nukkad (${t.teamsCount}/${t.maxTeams} teams).` : t.status === "live" ? `${t.title} is live. Follow the scores on Nukkad:` : `${t.title}: results on Nukkad.`}
             />

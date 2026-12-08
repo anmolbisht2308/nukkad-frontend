@@ -340,7 +340,7 @@ export default function EventView({ initial }: { initial: EventDetail }) {
             <h2 id="ev-share" className="section-title mb-2">
               Share
             </h2>
-            <ShareButtons path={`/events/${e.slug}`} text={`${e.title}, ${whenIST(e.startsAt)}${e.venue ? ` at ${e.venue}` : ""}. Coming? Say "I'm in" on Nukkad:`} />
+            <ShareButtons what="event" path={`/events/${e.slug}`} text={`${e.title}, ${whenIST(e.startsAt)}${e.venue ? ` at ${e.venue}` : ""}. Coming? Say "I'm in" on Nukkad:`} />
           </section>
         </aside>
       </div>
