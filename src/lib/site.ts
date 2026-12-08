@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { BRAND } from "./brand";
 
 /** Public address of the web app, used for canonical links, the sitemap and share previews. */
@@ -16,3 +17,32 @@ export const CATEGORIES = {
   turfs: { kinds: ["sports_venue"], title: "Turfs & courts to book", h1: "Book turfs & courts in", blurb: "Box cricket, football and pickleball. See free slots for the week and book in a few taps.", emoji: "🏏" },
 } as const;
 export type CategorySlug = keyof typeof CATEGORIES;
+
+/** "moradabad" → "Moradabad". Falls back to the launch city when a record has no city. */
+export const cityName = (slug?: string | null) =>
+  slug ? slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : BRAND.city;
+
+/** Trim to a share-preview friendly length on a word boundary. */
+export const clip = (s: string, n = 158) => {
+  const t = s.replace(/\s+/g, " ").trim();
+  return t.length <= n ? t : `${t.slice(0, n - 1).replace(/\s+\S*$/, "")}…`;
+};
+
+/** The site-wide share card (app/opengraph-image.tsx). Segments with their own opengraph-image file override it. */
+const DEFAULT_OG = [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${BRAND.name} ${BRAND.city}` }];
+
+/**
+ * Title, description, canonical and share-preview tags for one public page.
+ * Every page needs its own: the root layout no longer sets a canonical or og:url, so nothing claims to be the home page.
+ */
+export function pageMeta({ title, description, path, shareTitle }: { title: string | { absolute: string }; description: string; path: string; shareTitle?: string }): Metadata {
+  const share = shareTitle ?? (typeof title === "string" ? `${title} · ${BRAND.name}` : title.absolute);
+  const desc = clip(description);
+  return {
+    title,
+    description: desc,
+    alternates: { canonical: path },
+    openGraph: { type: "website", siteName: BRAND.name, locale: "en_IN", url: path, title: share, description: desc, images: DEFAULT_OG },
+    twitter: { card: "summary_large_image", title: share, description: desc },
+  };
+}

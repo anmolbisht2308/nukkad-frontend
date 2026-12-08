@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import TournamentView from "@/components/host/TournamentView";
 import { API_URL } from "@/lib/api";
-import { BRAND } from "@/lib/brand";
 import type { TournamentDetail } from "@/lib/host";
+import { rupees } from "@/lib/pay";
+import { cityName, pageMeta } from "@/lib/site";
 
 async function load(slug: string): Promise<TournamentDetail | null> {
   const res = await fetch(`${API_URL}/api/host/tournaments/${encodeURIComponent(slug)}`, { cache: "no-store" });
@@ -16,9 +17,19 @@ async function load(slug: string): Promise<TournamentDetail | null> {
 export async function generateMetadata({ params }: PageProps<"/tournaments/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const d = await load(slug).catch(() => null);
-  if (!d) return { title: BRAND.name };
+  if (!d) return { title: "Not found", robots: { index: false } };
   const t = d.tournament;
-  return { title: `${t.title}`, description: `${t.sport} ${t.format} in ${BRAND.city}. ${t.teamsCount}/${t.maxTeams} teams.${t.prizes[0] ? ` Prize: ${t.prizes[0]}.` : ""}` };
+  const sport = t.sport.charAt(0).toUpperCase() + t.sport.slice(1);
+  const where = t.venue?.name ?? t.venueName;
+  const description = [
+    `${sport} ${t.format} in ${cityName(t.city)}${where ? ` at ${where}` : ""}.`,
+    `${t.teamsCount} of ${t.maxTeams} teams in.`,
+    t.entryFee ? `Entry ${rupees(t.entryFee)}.` : "Free entry.",
+    t.prizes[0] ? `Prize: ${t.prizes[0]}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return pageMeta({ title: t.title, description, path: `/tournaments/${t.slug}` });
 }
 
 async function Content({ params }: { params: PageProps<"/tournaments/[slug]">["params"] }) {

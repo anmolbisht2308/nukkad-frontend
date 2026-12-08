@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import BookingView from "@/components/play/BookingView";
 import { API_URL } from "@/lib/api";
-import { BRAND } from "@/lib/brand";
-import type { Court, Venue } from "@/lib/play";
+import { rupees } from "@/lib/pay";
+import { SPORT_META, type Court, type Venue } from "@/lib/play";
+import { cityName, pageMeta } from "@/lib/site";
 
 type Data = { venue: Venue; courts: Court[] };
 
@@ -18,8 +19,23 @@ async function load(slug: string): Promise<Data | null> {
 export async function generateMetadata({ params }: PageProps<"/play/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const d = await load(slug).catch(() => null);
-  if (!d) return { title: BRAND.name };
-  return { title: `Book ${d.venue.name}, ${d.venue.area}`, description: d.venue.tagline };
+  if (!d) return { title: "Not found", robots: { index: false } };
+  return pageMeta({ title: `Book ${d.venue.name}, ${d.venue.area}`, description: describe(d), path: `/play/${d.venue.slug}`, shareTitle: `Book ${d.venue.name} · ${d.venue.area}` });
+}
+
+/** "Box cricket and football in DD Puram, Bareilly. From ₹600/hr. …" */
+function describe({ venue: v, courts }: Data) {
+  const sports = [...new Set(courts.map((c) => SPORT_META[c.sport]?.label).filter(Boolean))];
+  const from = courts.length ? Math.min(...courts.map((c) => c.pricePerHour)) : 0;
+  const what = sports.length ? sports.join(", ").replace(/, ([^,]*)$/, " and $1") : "Courts";
+  return [
+    v.tagline ? `${v.tagline.replace(/[.!]?$/, ".")}` : "",
+    `${what} in ${v.area}, ${cityName(v.city)}.`,
+    from ? `From ${rupees(from)}/hr.` : "",
+    "See free slots for the week and book on Nukkad.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 async function Content({ params }: { params: PageProps<"/play/[slug]">["params"] }) {

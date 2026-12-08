@@ -26,7 +26,7 @@ export type Court = {
   active: boolean;
 };
 
-export type Venue = Pick<Business, "_id" | "slug" | "name" | "emoji" | "theme" | "area" | "address" | "location" | "hours" | "tagline" | "rating" | "followersCount">;
+export type Venue = Pick<Business, "_id" | "slug" | "city" | "name" | "emoji" | "theme" | "area" | "address" | "location" | "hours" | "tagline" | "rating" | "followersCount">;
 export type VenueCard = Venue & { courts: Court[]; sports: Sport[]; fromPrice: number };
 
 export type Slot = { hour: number; price: number; peak: boolean; status: "free" | "booked" | "past" };

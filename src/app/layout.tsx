@@ -24,8 +24,8 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   applicationName: BRAND.name,
   keywords: [`${BRAND.city} food trucks`, `things to do in ${BRAND.city}`, `turf booking ${BRAND.city}`, `box cricket ${BRAND.city}`, `${BRAND.city} deals`, `new shops in ${BRAND.city}`, `${BRAND.city} events`, "Nukkad"],
-  alternates: { canonical: "/" },
-  openGraph: { type: "website", siteName: BRAND.name, locale: "en_IN", url: "/", title: SITE_TITLE, description: SITE_DESCRIPTION },
+  // No canonical or og:url here: every page sets its own (see pageMeta in lib/site.ts), so child pages never claim to be the home page.
+  openGraph: { type: "website", siteName: BRAND.name, locale: "en_IN", title: SITE_TITLE, description: SITE_DESCRIPTION },
   twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION },
   formatDetection: { telephone: false },
   ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } } : {}),

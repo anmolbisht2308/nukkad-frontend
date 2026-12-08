@@ -8,7 +8,7 @@ import { kindLabel } from "@/lib/format";
 import { DateBlock } from "@/components/pulse/Cards";
 import { Icon } from "@/components/ui/Icon";
 import { BizAvatar, EmptyState, PageHeader } from "@/components/ui/Primitives";
-import { CATEGORIES, SITE_URL, type CategorySlug } from "@/lib/site";
+import { CATEGORIES, pageMeta, SITE_URL, type CategorySlug } from "@/lib/site";
 
 /* City landing pages that answer searches like "food trucks in Bareilly" or "turf booking Bareilly":
    /bareilly/food-trucks, /bareilly/cafes, /bareilly/restaurants, /bareilly/shops, /bareilly/turfs, /bareilly/events */
@@ -36,8 +36,7 @@ export async function generateMetadata({ params }: PageProps<"/[city]/[category]
   const p = await resolve(city, category);
   if (!p) return { title: "Not found", robots: { index: false } };
   const c = copy(p);
-  const path = `/${p.city.slug}/${p.category}`;
-  return { title: c.title, description: `${c.blurb} Updated daily on ${BRAND.name}, ${p.city.name}'s city app.`, alternates: { canonical: path }, openGraph: { title: `${c.title} · ${BRAND.name}`, url: path } };
+  return pageMeta({ title: c.title, description: `${c.blurb} Updated daily on ${BRAND.name}, ${p.city.name}'s city app.`, path: `/${p.city.slug}/${p.category}` });
 }
 
 async function Listing({ params }: { params: PageProps<"/[city]/[category]">["params"] }) {

@@ -1,6 +1,9 @@
 import Landing from "@/components/landing/Landing";
 import { BRAND } from "@/lib/brand";
-import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site";
+import type { Metadata } from "next";
+import { pageMeta, SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
+
+export const metadata: Metadata = pageMeta({ title: { absolute: SITE_TITLE }, description: SITE_DESCRIPTION, path: "/" });
 
 /** Tells search engines this site *is* "Nukkad Bareilly" (the name is shared with several local shops). */
 function StructuredData() {

@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import EventView from "@/components/host/EventView";
 import { API_URL } from "@/lib/api";
-import { BRAND } from "@/lib/brand";
+import { whenIST } from "@/lib/format";
 import type { EventDetail } from "@/lib/host";
+import { rupees } from "@/lib/pay";
+import { pageMeta } from "@/lib/site";
 
 async function load(slug: string): Promise<EventDetail | null> {
   const res = await fetch(`${API_URL}/api/host/events/${encodeURIComponent(slug)}`, { cache: "no-store" });
@@ -16,8 +18,10 @@ async function load(slug: string): Promise<EventDetail | null> {
 export async function generateMetadata({ params }: PageProps<"/events/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const d = await load(slug).catch(() => null);
-  if (!d) return { title: BRAND.name };
-  return { title: `${d.event.title}`, description: d.event.description };
+  if (!d) return { title: "Not found", robots: { index: false } };
+  const e = d.event;
+  const description = [`${whenIST(e.startsAt)}${e.venue ? ` at ${e.venue}` : ""}.`, e.price ? `${rupees(e.price)} entry.` : "Free entry.", e.description ?? ""].filter(Boolean).join(" ");
+  return pageMeta({ title: e.title, description, path: `/events/${e.slug}` });
 }
 
 async function Content({ params }: { params: PageProps<"/events/[slug]">["params"] }) {
