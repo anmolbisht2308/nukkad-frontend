@@ -83,6 +83,75 @@ function LoginSheet({ open, onClose, onDone }: { open: boolean; onClose: () => v
   return <AnimatePresence>{open && <LoginForm onClose={onClose} onDone={onDone} />}</AnimatePresence>;
 }
 
+/* ── Login methods ──
+   The API says which ways to log in are on: GET /api/auth/config → { otp, otpDemo, google, googleClientId }.
+   An older API without that endpoint gets today's behaviour: phone + code only. */
+type AuthConfig = { otp: boolean; otpDemo?: boolean; google: boolean; googleClientId?: string };
+const LEGACY: AuthConfig = { otp: true, google: false };
+let configP: Promise<AuthConfig> | null = null;
+function loadConfig() {
+  configP ??= api<Partial<AuthConfig>>("/api/auth/config", { auth: false })
+    .then((c) => ({ otp: c.otp !== false, otpDemo: !!c.otpDemo, google: !!c.google, googleClientId: c.googleClientId || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID }))
+    .catch((e) => {
+      // only a network failure is worth retrying next time; a 404 means an older API
+      if (!(e instanceof ApiError)) configP = null;
+      return LEGACY;
+    });
+  return configP;
+}
+
+type GoogleId = {
+  accounts: {
+    id: {
+      initialize: (o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: "popup"; use_fedcm_for_button?: boolean; context?: string }) => void;
+      renderButton: (el: HTMLElement, o: Record<string, unknown>) => void;
+    };
+  };
+};
+let gisP: Promise<GoogleId> | null = null;
+/** Google Identity Services, loaded only when the login sheet actually shows the Google button. Free, no SDK in our bundle. */
+function loadGis(): Promise<GoogleId> {
+  const w = window as unknown as { google?: GoogleId };
+  if (w.google?.accounts?.id) return Promise.resolve(w.google);
+  gisP ??= new Promise<GoogleId>((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = "https://accounts.google.com/gsi/client";
+    el.async = true;
+    el.onload = () => (w.google?.accounts?.id ? resolve(w.google) : reject(new Error("Google sign-in failed to load")));
+    el.onerror = () => {
+      gisP = null;
+      reject(new Error("Google sign-in failed to load"));
+    };
+    document.head.appendChild(el);
+  });
+  return gisP;
+}
+
+/** Google's own "Continue with Google" button (their branding rules want their button, not ours). */
+function GoogleButton({ clientId, onCredential }: { clientId: string; onCredential: (credential: string) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const handler = useRef(onCredential);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    handler.current = onCredential;
+  });
+  useEffect(() => {
+    let alive = true;
+    loadGis()
+      .then((g) => {
+        if (!alive || !box.current) return;
+        g.accounts.id.initialize({ client_id: clientId, callback: (r) => handler.current(r.credential), ux_mode: "popup", use_fedcm_for_button: true, context: "signin" });
+        g.accounts.id.renderButton(box.current, { type: "standard", theme: "outline", size: "large", text: "continue_with", shape: "rectangular", logo_alignment: "center", width: Math.min(400, box.current.offsetWidth || 320) });
+      })
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [clientId]);
+  if (failed) return <p className="rounded-md bg-subtle px-3 py-2.5 text-sm text-ink-2">Google sign-in couldn&apos;t load. Check your connection and try again.</p>;
+  return <div ref={box} className="flex min-h-11 w-full justify-center" aria-label="Continue with Google" />;
+}
+
 /** DPDP notice: shown under every way to log in. */
 function Consent({ onNavigate }: { onNavigate: () => void }) {
   return (
@@ -110,11 +179,52 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
   const [code, setCode] = useState("");
   const [pin, setPin] = useState("");
   const [devCode, setDevCode] = useState<string | null>(null);
+  const [cfg, setCfg] = useState<AuthConfig | null>(null);
+  // set when Google sign-in reached a business account that also needs its PIN
+  const [googleCred, setGoogleCred] = useState<string | null>(null);
+  const [gErr, setGErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [sheet] = useState(isPhone);
   const trap = useFocusTrap<HTMLDivElement>();
   const id = useId();
+
+  useEffect(() => {
+    let alive = true;
+    loadConfig().then((c) => alive && setCfg(c));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const otpOn = cfg?.otp ?? true; // until the config arrives, show today's phone login
+  const googleOn = !!cfg?.google && !!cfg.googleClientId;
+
+  const finish = (r: { token: string; user: User }) => {
+    setToken(r.token);
+    onDone(r.user);
+    toast.success(r.user.name ? `Welcome, ${r.user.name.split(" ")[0]}!` : "You're logged in", { emoji: "👋", duration: 2400 });
+  };
+
+  const google = async (credential: string, withPin?: string) => {
+    const fail = withPin ? setErr : setGErr;
+    setBusy(true);
+    setErr(null);
+    setGErr(null);
+    try {
+      finish(await api<{ token: string; user: User }>("/api/auth/google", { body: { credential, pin: withPin || undefined }, auth: false }));
+    } catch (e) {
+      const x = e as ApiError;
+      if (x.code === "pin_required" && !withPin) {
+        setGoogleCred(credential);
+        setStep("pin");
+        return;
+      }
+      if (x.code === "pin_required") setPin("");
+      fail(x.message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const send = async () => {
     setBusy(true);
@@ -131,13 +241,11 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
   };
 
   const verify = async () => {
+    if (step === "pin" && googleCred) return google(googleCred, pin);
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<{ token: string; user: User }>("/api/auth/verify", { body: { phone, code, name: name || undefined, pin: step === "pin" ? pin : undefined }, auth: false });
-      setToken(r.token);
-      onDone(r.user);
-      toast.success(r.user.name ? `Welcome, ${r.user.name.split(" ")[0]}!` : "You're logged in", { emoji: "👋", duration: 2400 });
+      finish(await api<{ token: string; user: User }>("/api/auth/verify", { body: { phone, code, name: name || undefined, pin: step === "pin" ? pin : undefined }, auth: false }));
     } catch (e) {
       const x = e as ApiError;
       // business and staff accounts confirm with their PIN after the code
@@ -153,9 +261,21 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
   };
 
   const shownPhone = phone.replace(/\D/g, "").slice(-10);
-  const title = step === "phone" ? "Log in with your number" : step === "code" ? "Enter the code" : "Enter your PIN";
+  const title = step === "phone" ? (googleOn && otpOn ? "Log in" : googleOn ? "Log in with Google" : "Log in with your number") : step === "code" ? "Enter the code" : "Enter your PIN";
   const helper =
-    step === "phone" ? "We'll send a 6-digit code by SMS. No passwords." : step === "code" ? `Sent to +91 ${shownPhone.replace(/^(\d{5})(\d)/, "$1 $2")}` : "This is a business account, so it has a PIN as well.";
+    step === "phone"
+      ? googleOn && !otpOn
+        ? "One tap with your Google account. No passwords."
+        : googleOn
+          ? "With your Google account, or a 6-digit code for your phone number. No passwords."
+          : cfg?.otpDemo
+            ? "Get a 6-digit code for your number. No passwords."
+            : "We'll send a 6-digit code by SMS. No passwords."
+      : step === "code"
+        ? cfg?.otpDemo
+          ? `Demo code for +91 ${shownPhone.replace(/^(\d{5})(\d)/, "$1 $2")}`
+          : `Sent to +91 ${shownPhone.replace(/^(\d{5})(\d)/, "$1 $2")}`
+        : "This is a business account, so it has a PIN as well.";
   const errId = `${id}-err`;
   const error = err && (
     <p id={errId} role="alert" className="field-error flex items-start gap-1.5">
@@ -165,6 +285,7 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
   );
   const invalid = (on: boolean) => (on && err ? { "aria-invalid": true, "aria-describedby": errId } : {});
   const back = () => {
+    setGoogleCred(null);
     setStep("phone");
     setCode("");
     setPin("");
@@ -204,53 +325,81 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
 
           <AnimatePresence mode="wait" initial={false}>
             {step === "phone" ? (
-              <motion.form
-                key="p"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.12 }}
-                className="mt-5 space-y-4"
-                noValidate
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  send();
-                }}
-              >
-                <div>
-                  <label htmlFor={`${id}-phone`} className="label">
-                    Mobile number
-                  </label>
-                  <div
-                    className={`flex min-h-12 items-center gap-2.5 rounded-md border bg-surface px-3 transition-[border-color,box-shadow] focus-within:border-ink focus-within:shadow-[0_0_0_3px_rgba(255,122,26,0.22)] ${err ? "border-danger" : "border-line-strong hover:border-[#bfb5a6]"}`}
-                  >
-                    <span className="border-r border-line pr-2.5 font-medium tabular-nums text-ink-2">+91</span>
-                    <input
-                      id={`${id}-phone`}
-                      autoFocus
-                      type="tel"
-                      inputMode="numeric"
-                      autoComplete="tel-national"
-                      placeholder="98765 43210"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="min-w-0 flex-1 bg-transparent py-2 text-lg tabular-nums tracking-wide outline-none placeholder:text-ink-3"
-                      {...invalid(true)}
-                    />
+              <motion.div key="p" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="mt-5 space-y-4">
+                {googleOn && (
+                  <>
+                    <GoogleButton clientId={cfg!.googleClientId!} onCredential={(c) => google(c)} />
+                    {gErr && (
+                      <p role="alert" className="field-error mt-0 flex items-start gap-1.5">
+                        <Icon name="alert" size={15} className="mt-0.5" />
+                        {gErr}
+                      </p>
+                    )}
+                    {busy && !otpOn && <p className="text-center text-sm text-ink-3">Logging you in…</p>}
+                  </>
+                )}
+                {googleOn && otpOn && (
+                  <p className="flex items-center gap-3 text-xs font-medium text-ink-3">
+                    <span aria-hidden className="h-px flex-1 bg-line" />
+                    or with your phone number
+                    <span aria-hidden className="h-px flex-1 bg-line" />
+                  </p>
+                )}
+                {otpOn && cfg?.otpDemo && (
+                  <p className="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2.5 text-sm text-warning">
+                    <Icon name="info" size={16} className="mt-0.5 shrink-0" />
+                    <span>
+                      <span className="font-semibold">Demo mode:</span> no SMS is sent. Your code appears on screen.
+                    </span>
+                  </p>
+                )}
+                {otpOn ? (
+                  <form
+                  className="space-y-4"
+                  noValidate
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    send();
+                  }}
+                >
+                  <div>
+                    <label htmlFor={`${id}-phone`} className="label">
+                      Mobile number
+                    </label>
+                    <div
+                      className={`flex min-h-12 items-center gap-2.5 rounded-md border bg-surface px-3 transition-[border-color,box-shadow] focus-within:border-ink focus-within:shadow-[0_0_0_3px_rgba(255,122,26,0.22)] ${err ? "border-danger" : "border-line-strong hover:border-[#bfb5a6]"}`}
+                    >
+                      <span className="border-r border-line pr-2.5 font-medium tabular-nums text-ink-2">+91</span>
+                      <input
+                        id={`${id}-phone`}
+                        autoFocus
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        placeholder="98765 43210"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="min-w-0 flex-1 bg-transparent py-2 text-lg tabular-nums tracking-wide outline-none placeholder:text-ink-3"
+                        {...invalid(true)}
+                      />
+                    </div>
+                    {error}
                   </div>
-                  {error}
-                </div>
-                <div>
-                  <label htmlFor={`${id}-name`} className="label">
-                    Your name <span className="font-normal text-ink-3">(optional)</span>
-                  </label>
-                  <input id={`${id}-name`} autoComplete="name" placeholder="Your name (optional)" value={name} onChange={(e) => setName(e.target.value)} className="input" />
-                </div>
-                <button disabled={busy} className="btn-primary btn-lg w-full">
-                  {busy ? "Sending…" : "Send code"}
-                </button>
+                  <div>
+                    <label htmlFor={`${id}-name`} className="label">
+                      Your name <span className="font-normal text-ink-3">(optional)</span>
+                    </label>
+                    <input id={`${id}-name`} autoComplete="name" placeholder="Your name (optional)" value={name} onChange={(e) => setName(e.target.value)} className="input" />
+                  </div>
+                  <button disabled={busy} className="btn-primary btn-lg w-full">
+                    {busy ? "Sending…" : "Send code"}
+                  </button>
+                </form>
+                ) : (
+                  !googleOn && <p className="rounded-md bg-subtle px-3 py-2.5 text-sm text-ink-2">Logging in is paused for a few minutes. Please try again soon.</p>
+                )}
                 <Consent onNavigate={onClose} />
-              </motion.form>
+              </motion.div>
             ) : step === "pin" ? (
               <motion.form
                 key="pin"
@@ -297,7 +446,7 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
                 </button>
                 <p className="text-center">
                   <button type="button" onClick={back} className="link text-sm">
-                    Use a different number
+                    {googleCred ? "Back" : "Use a different number"}
                   </button>
                 </p>
               </motion.form>
@@ -336,7 +485,7 @@ function LoginForm({ onClose, onDone }: { onClose: () => void; onDone: (u: User)
                   <div className="flex items-start gap-2 rounded-md bg-info-soft px-3 py-2.5 text-sm text-info">
                     <Icon name="info" size={16} className="mt-0.5" />
                     <p>
-                      Dev mode: no SMS is sent. Your code is{" "}
+                      Demo mode: no SMS is sent. Your code is{" "}
                       <button type="button" onClick={() => setCode(devCode)} className="rounded-sm font-mono font-semibold underline underline-offset-2">
                         {devCode}
                       </button>
