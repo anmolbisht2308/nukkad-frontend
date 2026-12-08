@@ -148,7 +148,8 @@ export default function TournamentView({ initial }: { initial: TournamentDetail 
     let alive = true;
     const load = () => api<TournamentDetail>(`/api/host/tournaments/${slug}`).then((d) => alive && setFresh(d)).catch(() => {});
     load();
-    const id = t.status === "live" ? setInterval(load, 10_000) : undefined;
+    // live scores every 10 s, but only while someone is looking at the tab
+    const id = t.status === "live" ? setInterval(() => !document.hidden && load(), 10_000) : undefined;
     return () => {
       alive = false;
       if (id) clearInterval(id);

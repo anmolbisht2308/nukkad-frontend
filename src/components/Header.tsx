@@ -21,15 +21,38 @@ const links: { href: string; label: Key; icon: IconName }[] = [
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`) || (href === "/play" && path === "/bookings"));
 
-/** Unread notification count, refreshed every 30s and on route change. */
+const UNREAD_EVERY = 120_000;
+
+/** Unread notification count: on route change, every 2 minutes while the tab is visible, and right away when
+    the tab comes back. A hidden tab makes no requests (saves the phone's data and the API's free tier). */
 function useUnread(enabled: boolean, path: string) {
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!enabled) return;
+    let id: ReturnType<typeof setInterval> | undefined;
     const load = () => api<{ unread: number }>("/api/me/notifications/unread").then((r) => setN(r.unread)).catch(() => {});
-    load();
-    const id = setInterval(load, 30_000);
-    return () => clearInterval(id);
+    const start = () => {
+      if (id) clearInterval(id);
+      id = setInterval(load, UNREAD_EVERY);
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (id) clearInterval(id);
+        id = undefined;
+      } else {
+        load();
+        start();
+      }
+    };
+    if (!document.hidden) {
+      load();
+      start();
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      if (id) clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [enabled, path]);
   return enabled ? n : 0;
 }
