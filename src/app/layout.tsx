@@ -12,6 +12,7 @@ import { LangProvider } from "@/components/Lang";
 import { BRAND } from "@/lib/brand";
 import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
+import Script from "next/script";
 
 // Rozha One: a high-contrast poster face from an Indian type foundry, with Latin and Devanagari drawn together,
 // the voice of hand-painted shop signs. Used only for titles and the landing poster type.
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </CityProvider>
         </AuthProvider>
         </LangProvider>
+        <Script src="https://ginti.anmolbisht.workers.dev/g.js" strategy="afterInteractive" />
       </body>
     </html>
   );
