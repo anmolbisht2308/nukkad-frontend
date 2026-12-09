@@ -12,6 +12,7 @@ const dict = {
     openingSoon: "⏳ Opening soon", openingSub: "Tap notify to be first through the door",
     hotDeals: "🎟️ Hot deals", dealsSub: "Claim, then show the code at the counter",
     justOpened: "✨ Just opened", justOpenedSub: "New in the last three weeks",
+    near: "Near me", nearCta: "What's near me",
   },
   hi: {
     pulse: "पल्स", play: "खेलो", compete: "मुकाबला", creators: "क्रिएटर्स", home: "होम", me: "मैं", login: "लॉग इन",
@@ -21,6 +22,7 @@ const dict = {
     openingSoon: "⏳ जल्द खुल रहे हैं", openingSub: "सबसे पहले जाने के लिए नोटिफ़ाई दबाएँ",
     hotDeals: "🎟️ हॉट डील्स", dealsSub: "क्लेम करें, काउंटर पर कोड दिखाएँ",
     justOpened: "✨ अभी खुले", justOpenedSub: "पिछले तीन हफ़्तों में नए",
+    near: "पास में", nearCta: "मेरे पास क्या है",
   },
 } as const;
 

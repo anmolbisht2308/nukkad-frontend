@@ -469,3 +469,37 @@ summary {
     min-height: 2.75rem;
   }
 }
+
+/* ── Near me radar (components/near/Near.tsx) ── */
+.near-sweep {
+  animation: near-sweep 6s linear infinite;
+}
+@keyframes near-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.near-ping,
+.near-you {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: near-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes near-ping {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.9;
+  }
+  80%,
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .near-sweep,
+  .near-ping,
+  .near-you {
+    animation: none;
+  }
+}

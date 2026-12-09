@@ -30,6 +30,7 @@ const HERO = {
     pitch: "Food trucks parked tonight, shops opening this week, turfs to book and games to join. Everything happening at the corner, on your phone.",
     primary: "See what's on tonight",
     secondary: "List your business",
+    near: "Near me",
     hint: "Scroll: tonight is dropping in",
   },
   hi: {
@@ -38,6 +39,7 @@ const HERO = {
     pitch: "आज रात कहाँ फ़ूड ट्रक लगे हैं, इस हफ़्ते कौन-सी दुकानें खुल रही हैं, टर्फ़ बुकिंग और गेम्स। नुक्कड़ की हर बात, आपके फ़ोन पर।",
     primary: "आज रात क्या है, देखें",
     secondary: "अपना बिज़नेस जोड़ें",
+    near: "पास में",
     hint: "स्क्रॉल करें",
   },
 };
@@ -97,6 +99,10 @@ function StreetHero({ stats }: { stats: Stats | null | undefined }) {
             </Link>
             <Link href="/list" className="btn-secondary btn-lg">
               {c.secondary}
+            </Link>
+            <Link href="/near" className="btn-ghost btn-lg">
+              <Icon name="pin" size={18} />
+              {c.near}
             </Link>
           </div>
         </div>

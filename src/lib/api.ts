@@ -64,7 +64,7 @@ export type Business = {
   phone?: string;
   city?: string;
   opening: { status: "open" | "coming_soon"; date?: string; notifyCount: number };
-  live?: { isLive: boolean; spot?: string; until?: string; location?: { coordinates: [number, number] } };
+  live?: { isLive: boolean; spot?: string; until?: string; updatedAt?: string; location?: { coordinates: [number, number] } };
   followersCount: number;
   rating: { avg: number; count: number };
 };

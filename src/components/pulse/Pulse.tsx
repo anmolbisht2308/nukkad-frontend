@@ -133,7 +133,15 @@ export default function Pulse() {
           </span>
         }
         title={title}
-        actions={<Segmented label="When" options={tabs.map((x) => ({ value: x.id, label: t(x.label) }))} value={when} onChange={setWhen} />}
+        actions={
+          <>
+            <Link href="/near" className="btn-secondary btn-sm">
+              <Icon name="pin" size={15} />
+              {t("near")}
+            </Link>
+            <Segmented label="When" options={tabs.map((x) => ({ value: x.id, label: t(x.label) }))} value={when} onChange={setWhen} />
+          </>
+        }
       />
       {feed && liveLines(feed).length > 0 && (
         <div className="relative left-1/2 mt-6 w-screen -translate-x-1/2">
@@ -168,7 +176,15 @@ export default function Pulse() {
             icon="pulse"
             title={`Quiet ${lang === "en" ? label.toLowerCase() : label} so far`}
             body="Nothing live, no deals or events yet. Check back later or look at the whole week."
-            action={when !== "week" ? <button type="button" onClick={() => setWhen("week")} className="btn-secondary">See this week</button> : undefined}
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                {when !== "week" && <button type="button" onClick={() => setWhen("week")} className="btn-secondary">See this week</button>}
+                <Link href="/near" className="btn-primary">
+                  <Icon name="pin" size={16} />
+                  {t("nearCta")}
+                </Link>
+              </div>
+            }
           />
         )
       ) : (
